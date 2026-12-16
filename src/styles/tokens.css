@@ -1,0 +1,96 @@
+@layer theme {
+  :root {
+    /* Core Palette */
+    --spring: #f3f3e9;
+    --cream: var(--spring);
+    --ink: #1c1b1a;
+    --cinnabar: #e33529;
+    --red: var(--cinnabar);
+    --cherub: #f4ced3;
+    --sail: #afd8fb;
+    --cobalt: #2b52d9;
+    --marigold: #f2a900;
+    --grey: #6b6862;
+    --grey-soft: #a09c92;
+    --paper: #faf9f2;
+    --tape-teal: rgba(94, 168, 167, 0.72);
+    --tape-ochre: rgba(219, 173, 86, 0.72);
+    --tape-rust: rgba(198, 92, 66, 0.72);
+    --tape-blush: rgba(235, 179, 186, 0.78);
+    --tape-cream: rgba(240, 234, 214, 0.85);
+
+    /* Typography */
+    --font-display: 'Impact', 'Anton', 'Arial Narrow', sans-serif;
+    --font-bayon: 'Bayon', 'Arial Narrow', sans-serif;
+    --font-sans: 'Geist', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --font-mono: 'Geist Mono', 'SF Mono', Menlo, monospace;
+    --font-helvetica: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --font-hand: 'Patrick Hand', 'Caveat', cursive;
+    --font-script: 'Caveat', 'Patrick Hand', cursive;
+    --font-courier: 'Courier Prime', monospace;
+    --font-pirata: 'Pirata One', serif;
+
+    /* Viewport Scaling */
+    --vp-ref: 1440px;
+    --vp-100: 100vw;
+    --vp-scale: clamp(1, calc(0.4 + 0.6 * tan(atan2(var(--vp-100), var(--vp-ref)))), 1.5);
+
+    /* Exact Reference Type Scale */
+    --h0: calc(clamp(88px, calc(33.4px + 14vw), 235px) * var(--vp-scale));
+    --h1: calc(clamp(72px, calc(28.17px + 11.24vw), 190px) * var(--vp-scale));
+    --h2: calc(clamp(62px, calc(28.57px + 8.57vw), 152px) * var(--vp-scale));
+    --h3: calc(clamp(52px, calc(32.31px + 5.05vw), 105px) * var(--vp-scale));
+    --title-size: var(--h3);
+    --h4: calc(clamp(46px, calc(32.63px + 3.43vw), 82px) * var(--vp-scale));
+    --h5: calc(clamp(40px, calc(29.6px + 2.67vw), 68px) * var(--vp-scale));
+    --h6: calc(clamp(34px, calc(24.34px + 2.48vw), 60px) * var(--vp-scale));
+    --h7: calc(clamp(29px, calc(22.69px + 1.62vw), 46px) * var(--vp-scale));
+    --h8: calc(clamp(21px, calc(15.43px + 1.43vw), 36px) * var(--vp-scale));
+    --h9: calc(clamp(18px, calc(14.66px + 0.86vw), 27px) * var(--vp-scale));
+
+    --p1-size: 1rem;
+    --p1-lh: 1.4;
+    --p2-size: 0.875rem;
+    --micro-size: 0.75rem;
+    --lede-size: 1.25rem;
+    --lh-monument: 0.9;
+    --lh-headline: 0.95;
+    --lh-h7: 1;
+    --lh-small: 1.1;
+
+    /* Spacing & Layout */
+    --nav-h: 64px;
+    --page-pad-x: 40px;
+    --section-pad-y: 128px;
+    --gap-eyebrow: 16px;
+    --gap-head: 20px;
+    --gap-lede: 16px;
+    --gap-cta: 32px;
+    --gap-item: 24px;
+    --gap-block: 40px;
+    --gap-group: 64px;
+    --s6: 24px;
+    --s8: 40px;
+
+    /* Motion */
+    --ease-site: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-pop: cubic-bezier(0.34, 1.45, 0.64, 1);
+    --ease-fly: cubic-bezier(0.19, 1, 0.22, 1);
+    --dur-pop: 1.05s;
+
+    --radius-card: 8px;
+  }
+
+  @media (max-width: 1024px) {
+    :root {
+      --page-pad-x: clamp(16px, 3.2vw, 32px);
+      --section-pad-y: 80px;
+    }
+  }
+
+  @media (max-width: 809px) {
+    :root {
+      --nav-h: 56px;
+    }
+  }
+}

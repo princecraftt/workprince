@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+server/cms.db
+server/cms.db-shm
+server/cms.db-wal
+server/uploads/
+.DS_Store
+Thumbs.db
+*.log
+*.tsbuildinfo
