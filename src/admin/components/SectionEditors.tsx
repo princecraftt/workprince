@@ -1,4 +1,5 @@
 import React from 'react';
+import { resolveAssetUrl } from '../../lib/assetUrl';
 import type {
   CmsBRollCustomItem,
   CmsCorkboardItem,
@@ -30,7 +31,7 @@ export const ImageField: React.FC<{
     <div className="adm-image-control">
       <div className="adm-image-preview">
         {value ? (
-          <img src={value} alt={label} />
+          <img src={resolveAssetUrl(value)} alt={label} />
         ) : (
           <span style={{ fontSize: 11, color: 'var(--adm-text-muted)' }}>None</span>
         )}

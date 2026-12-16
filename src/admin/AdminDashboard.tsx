@@ -307,6 +307,17 @@ export const AdminDashboard: React.FC = () => {
   const selectTab = (tab: AdminTab) => {
     setActiveTab(tab);
     setSidebarOpen(false);
+    if (tab === 'inbox') {
+      void adminApi.listMessages().then((res) => setMessages(res.messages)).catch(() => {});
+    } else if (tab === 'overview' || tab === 'seo') {
+      void Promise.all([adminApi.getStats(), adminApi.listRevisions(), adminApi.listMessages()])
+        .then(([s, r, m]) => {
+          setStats(s);
+          setRevisions(r.revisions);
+          setMessages(m.messages);
+        })
+        .catch(() => {});
+    }
   };
 
   return (
