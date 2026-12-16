@@ -210,6 +210,7 @@ export const SubpageFooter: React.FC<{ dark?: boolean; noDivider?: boolean }> = 
   dark = false,
 }) => {
   const { pathname } = useLocation();
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
   const { content } = useCms();
 
   const handleBackToTop = () => {
@@ -254,7 +255,7 @@ export const SubpageFooter: React.FC<{ dark?: boolean; noDivider?: boolean }> = 
                   <Link
                     key={item!.label + item!.index}
                     to={item!.to}
-                    className={pathname === item!.to ? 'is-current' : ''}
+                    className={normalizedPath === (item!.to.replace(/\/+$/, '') || '/') ? 'is-current' : ''}
                   >
                     {item!.label}
                   </Link>

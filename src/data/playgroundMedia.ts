@@ -229,8 +229,8 @@ export const ALBUM_DECKS: AlbumDeckConfig[] = [
         sub: '2256 × 382 typographic header',
         src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="162" viewBox="0 0 960 162">
           <rect width="960" height="162" fill="#e33529"/>
-          <text x="40" y="112" fill="#f3f3e9" font-family="Impact, Anton, sans-serif" font-size="84">ANTI-BEIGE COPYWRITER</text>
-          <circle cx="888" cy="81" r="42" fill="#1c1b1a"/>
+          <text x="36" y="108" fill="#f3f3e9" font-family="Impact, Anton, sans-serif" font-size="68" letter-spacing="1">ANTI-BEIGE COPYWRITER</text>
+          <circle cx="904" cy="81" r="34" fill="#1c1b1a"/>
         </svg>`),
       },
       {
@@ -239,7 +239,7 @@ export const ALBUM_DECKS: AlbumDeckConfig[] = [
         sub: 'Hand-annotated dark header',
         src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="162" viewBox="0 0 960 162">
           <rect width="960" height="162" fill="#1c1b1a"/>
-          <text x="40" y="112" fill="#f2a900" font-family="Impact, Anton, sans-serif" font-size="84">BUILD IN PUBLIC · SHIP FAST</text>
+          <text x="36" y="108" fill="#f2a900" font-family="Impact, Anton, sans-serif" font-size="68" letter-spacing="1">BUILD IN PUBLIC · SHIP FAST</text>
         </svg>`),
       },
       {

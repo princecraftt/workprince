@@ -500,7 +500,7 @@ export const PlaygroundPage: React.FC = () => {
                   strokeLinecap="round"
                   aria-hidden="true"
                 >
-                  <path d="M54 12 C 18 52, 16 144, 18 180 C 16 216, 18 308, 54 348" />
+                  <path d="M16 14 C 52 54, 54 142, 48 180 C 54 218, 52 306, 16 346" />
                 </svg>
                 <p className="pga-note hand-glow" data-cms-path="playground.decks.0">
                   {getDeckCaption(

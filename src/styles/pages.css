@@ -2397,13 +2397,18 @@
   .pga-unit {
     display: flex;
     align-items: center;
-    gap: 28px;
+    gap: 24px;
   }
 
   .pga-unit--stack {
     flex-direction: column;
     align-items: flex-start;
-    gap: 24px;
+    gap: 38px;
+  }
+
+  .pga-unit--stack .pga-half,
+  .pga-unit .pga-half {
+    padding-bottom: 18px;
   }
 
   @media (min-width: 810px) {
@@ -2419,6 +2424,7 @@
       flex-direction: column;
       align-items: center;
       text-align: center;
+      gap: 38px;
     }
 
     .pan-bracket-svg {
@@ -2459,22 +2465,25 @@
   .pan-wrap {
     display: flex;
     align-items: center;
-    gap: 14px;
-    max-inline-size: 295px;
+    gap: 12px;
+    flex: 1 1 210px;
+    min-inline-size: 195px;
+    max-inline-size: 290px;
   }
 
   .pan-bracket-svg {
-    inline-size: 38px;
-    block-size: min(36vw, 380px);
+    inline-size: 36px;
+    block-size: min(32vw, 320px);
     flex: none;
     transform: rotate(11.5deg);
     filter: var(--hand-glow);
   }
 
   .pga-note {
-    font-size: clamp(1.85rem, 2.7vw, 2.45rem);
+    font-size: clamp(1.85rem, 2.5vw, 2.35rem);
     line-height: 0.94;
-    max-inline-size: 310px;
+    min-inline-size: 165px;
+    max-inline-size: 320px;
   }
 
   /* Strip Carousel Modal (.pcr) */
@@ -2638,8 +2647,13 @@
     position: fixed;
     inset-block: 0;
     inset-inline-end: 0;
-    inline-size: min(440px, 100vw);
-    background: linear-gradient(270deg, rgba(0, 0, 0, 0.92) 45%, rgba(0, 0, 0, 0));
+    inline-size: min(540px, 100vw);
+    background: linear-gradient(
+      270deg,
+      rgba(0, 0, 0, 0.95) 55%,
+      rgba(0, 0, 0, 0.65) 80%,
+      rgba(0, 0, 0, 0)
+    );
     pointer-events: none;
   }
 
@@ -2697,6 +2711,7 @@
     text-transform: uppercase;
     color: var(--grey-soft);
     white-space: nowrap;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.95);
     transition: color 0.2s;
   }
 

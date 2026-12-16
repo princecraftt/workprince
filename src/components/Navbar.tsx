@@ -6,6 +6,7 @@ import { RollText } from './RollText';
 
 export const Navbar: React.FC = () => {
   const { pathname } = useLocation();
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
   const navigate = useNavigate();
   const { content } = useCms();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -14,8 +15,8 @@ export const Navbar: React.FC = () => {
   const visibleLinks = content.navigation.links.filter((l) => l.visible);
   const socials = content.navigation.socials;
 
-  const isAboutTop = pathname === '/about';
-  const isPlayground = pathname === '/playground';
+  const isAboutTop = normalizedPath === '/about';
+  const isPlayground = normalizedPath === '/playground';
 
   useEffect(() => {
     setMenuOpen(false);
@@ -129,7 +130,7 @@ export const Navbar: React.FC = () => {
         <div className="takeover-body">
           <ul className="takeover-links" data-cms-path="navigation.links">
             {visibleLinks.map((item) => {
-              const active = pathname === item.to;
+              const active = normalizedPath === (item.to.replace(/\/+$/, '') || '/');
               return (
                 <li key={item.id || item.to}>
                   <Link
