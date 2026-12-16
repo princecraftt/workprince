@@ -134,13 +134,21 @@ export const AEGISUB_DESK_URI = svgUri(`<svg xmlns="http://www.w3.org/2000/svg" 
   <rect x="502" y="210" width="145" height="9" rx="2" fill="#e33529" opacity="0.75"/>
 </svg>`);
 
+const escapeXml = (str: string) =>
+  str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+
 function makeDeckSvg(w: number, h: number, bg: string, fg: string, accent: string, title: string, sub: string, idx: number) {
   return svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
     <rect width="${w}" height="${h}" fill="${bg}"/>
     <circle cx="${Math.round(w * 0.82)}" cy="${Math.round(h * 0.22)}" r="${Math.round(Math.min(w, h) * 0.16)}" fill="${accent}" opacity="0.88"/>
     <text x="${Math.round(w * 0.08)}" y="${Math.round(h * 0.16)}" fill="${fg}" opacity="0.72" font-family="Geist Mono, monospace" font-size="${Math.max(13, Math.round(h * 0.045))}">0${idx + 1}</text>
-    <text x="${Math.round(w * 0.08)}" y="${Math.round(h * 0.62)}" fill="${fg}" font-family="Impact, Anton, sans-serif" font-size="${Math.max(26, Math.round(h * 0.11))}">${title}</text>
-    <text x="${Math.round(w * 0.08)}" y="${Math.round(h * 0.78)}" fill="${fg}" opacity="0.86" font-family="Geist, sans-serif" font-size="${Math.max(13, Math.round(h * 0.048))}">${sub}</text>
+    <text x="${Math.round(w * 0.08)}" y="${Math.round(h * 0.62)}" fill="${fg}" font-family="Impact, Anton, sans-serif" font-size="${Math.max(26, Math.round(h * 0.11))}">${escapeXml(title)}</text>
+    <text x="${Math.round(w * 0.08)}" y="${Math.round(h * 0.78)}" fill="${fg}" opacity="0.86" font-family="Geist, sans-serif" font-size="${Math.max(13, Math.round(h * 0.048))}">${escapeXml(sub)}</text>
   </svg>`);
 }
 
