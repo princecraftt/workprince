@@ -16,20 +16,18 @@ export const AdminLoginPage: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const isStaticHost =
-    import.meta.env.VITE_STATIC_MODE === 'true' ||
-    (typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io'));
+  const isConfigured = adminApi.isConfigured();
 
   useEffect(() => {
     document.title = 'Admin Login · Prince CMS';
-    if (isStaticHost) return;
+    if (!isConfigured) return;
     adminApi
       .getSession()
       .then((res) => {
         if (res.authenticated) navigate('/admin', { replace: true });
       })
       .catch(() => {});
-  }, [navigate, isStaticHost]);
+  }, [navigate, isConfigured]);
 
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -77,9 +75,9 @@ export const AdminLoginPage: React.FC = () => {
           Manage your portfolio copy, media uploads, projects, and live publishing.
         </p>
 
-        {isStaticHost && (
+        {!isConfigured && (
           <div className="adm-error" role="status" style={{ borderColor: 'var(--adm-accent)', background: 'var(--adm-accent-soft)', color: 'var(--adm-text)' }}>
-            Hosted on static GitHub Pages. Run <code>npm run server</code> + <code>npm run dev</code> locally to edit content and publish changes.
+            Supabase environment variables (<code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>) are not configured yet.
           </div>
         )}
 

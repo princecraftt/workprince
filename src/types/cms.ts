@@ -225,6 +225,7 @@ export interface MediaAsset {
   size_bytes: number;
   width: number;
   height: number;
+  storage_path?: string;
   url: string;
   created_at: string;
 }
@@ -234,7 +235,7 @@ export interface RevisionItem {
   action: string;
   summary: string;
   created_at: string;
-  has_snapshot: number;
+  has_snapshot: boolean | number;
 }
 
 export interface ContactMessage {
@@ -242,6 +243,6 @@ export interface ContactMessage {
   name: string;
   email: string;
   message: string;
-  is_read: number;
+  is_read: boolean | number;
   created_at: string;
 }

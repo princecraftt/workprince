@@ -41,17 +41,4 @@ function githubPagesFallbackPlugin(): Plugin {
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || '/',
   plugins: [react(), githubPagesFallbackPlugin()],
-  server: {
-    port: 5173,
-    proxy: {
-      '/api': {
-        target: 'http://127.0.0.1:3001',
-        changeOrigin: true,
-      },
-      '/uploads': {
-        target: 'http://127.0.0.1:3001',
-        changeOrigin: true,
-      },
-    },
-  },
 });

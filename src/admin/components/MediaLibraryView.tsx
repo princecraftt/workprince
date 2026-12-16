@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MediaAsset } from '../../types/cms';
 import { adminApi } from '../../lib/adminApi';
+import { resolveAssetUrl } from '../../lib/assetUrl';
 import { OptimizedImageResult, prepareAndOptimizeImage } from '../../lib/imageOptimizer';
 
 const STANDARD_FOLDERS = ['hero', 'projects', 'about', 'b-roll', 'playground', 'general'];
@@ -352,7 +353,7 @@ export const MediaLibraryView: React.FC<MediaLibraryViewProps> = ({
           {filteredItems.map((asset) => (
             <div key={asset.id} className="adm-media-tile">
               <div className="adm-media-thumb">
-                <img src={asset.url} alt={asset.original_name} loading="lazy" />
+                <img src={resolveAssetUrl(asset.url)} alt={asset.original_name} loading="lazy" />
               </div>
               <div className="adm-media-body">
                 <div className="adm-media-name" title={asset.original_name}>

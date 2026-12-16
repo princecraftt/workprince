@@ -134,7 +134,7 @@ export const AdminDashboard: React.FC = () => {
     adminApi
       .getSession()
       .then(async (res) => {
-        if (!res.authenticated) {
+        if (!res.authenticated || !res.admin) {
           navigate('/admin/login', { replace: true });
           return;
         }

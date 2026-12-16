@@ -150,11 +150,7 @@ export const FloatingEnvelope: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const isStaticHost =
-      import.meta.env.VITE_STATIC_MODE === 'true' ||
-      (typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io'));
-
-    if (isStaticHost) {
+    if (!adminApi.isConfigured()) {
       const subject = encodeURIComponent(`Hello Prince — from ${name}`);
       const body = encodeURIComponent(`${message}\n\n— ${name} (${email})`);
       window.location.href = `mailto:${contactEmail}?subject=${subject}&body=${body}`;

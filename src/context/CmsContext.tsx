@@ -8,6 +8,9 @@ import React, {
 } from 'react';
 import type { SiteContent } from '../types/cms';
 import { DEFAULT_SITE_CONTENT } from '../data/defaultSiteContent';
+import { adminApi } from '../lib/adminApi';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { resolveAssetUrl } from '../lib/assetUrl';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -35,6 +38,17 @@ export function mergeSiteContent(
   }
 
   return mergeNode(defaults, incoming) as SiteContent;
+}
+
+function upsertMetaTag(attr: 'name' | 'property', key: string, content: string) {
+  if (!content) return;
+  let el = document.querySelector(`meta[${attr}="${key}"]`);
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute(attr, key);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', content);
 }
 
 interface CmsContextValue {
@@ -68,31 +82,29 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
   const [inspectMode, setInspectMode] = useState(false);
   const [selectedEditPath, setSelectedEditPath] = useState<string | null>(null);
 
-  const isStaticHost =
-    import.meta.env.VITE_STATIC_MODE === 'true' ||
-    (typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io'));
-
   const loadContent = useCallback(async () => {
-    if (isStaticHost && !isPreview) {
+    if (!isSupabaseConfigured) {
       setLoaded(true);
       return;
     }
     try {
-      const endpoint = isPreview ? '/api/content/draft' : '/api/content/published';
-      const res = await fetch(endpoint, { credentials: 'include' });
-      const ct = res.headers.get('content-type') || '';
-      if (!res.ok || !ct.includes('application/json')) return;
-      const data = await res.json();
-      const raw = isPreview ? data.draft : data.content;
-      if (raw) {
-        setContent(mergeSiteContent(DEFAULT_SITE_CONTENT, raw));
+      if (isPreview) {
+        const res = await adminApi.getDraftState();
+        if (res.draft) {
+          setContent(mergeSiteContent(DEFAULT_SITE_CONTENT, res.draft));
+        }
+      } else {
+        const res = await adminApi.getPublishedContent();
+        if (res.content) {
+          setContent(mergeSiteContent(DEFAULT_SITE_CONTENT, res.content));
+        }
       }
     } catch {
-      // Fall back to default content if API is unreachable during static hosting
+      // Fall back to default content if table isn't seeded or network is offline
     } finally {
       setLoaded(true);
     }
-  }, [isPreview, isStaticHost]);
+  }, [isPreview]);
 
   useEffect(() => {
     void loadContent();
@@ -195,17 +207,25 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [isPreview, inspectMode]);
 
-  // Sync dynamic SEO title and meta description on public pages
+  // Sync dynamic SEO title, meta description & Open Graph tags on public pages
   useEffect(() => {
-    if (window.location.pathname.startsWith('/admin')) return;
+    if (window.location.pathname.includes('/admin')) return;
     if (content.seo.siteTitle) {
       document.title = content.seo.siteTitle;
+      upsertMetaTag('property', 'og:title', content.seo.siteTitle);
     }
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc && content.seo.metaDescription) {
-      metaDesc.setAttribute('content', content.seo.metaDescription);
+    if (content.seo.metaDescription) {
+      upsertMetaTag('name', 'description', content.seo.metaDescription);
+      upsertMetaTag('property', 'og:description', content.seo.metaDescription);
     }
-  }, [content.seo.siteTitle, content.seo.metaDescription]);
+    if (content.seo.ogImageUrl) {
+      upsertMetaTag(
+        'property',
+        'og:image',
+        new URL(resolveAssetUrl(content.seo.ogImageUrl), window.location.origin).toString(),
+      );
+    }
+  }, [content.seo.siteTitle, content.seo.metaDescription, content.seo.ogImageUrl]);
 
   const value = useMemo<CmsContextValue>(
     () => ({

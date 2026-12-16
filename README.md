@@ -1,57 +1,34 @@
-# WorkPrince Portfolio & CMS
+# WorkPrince Portfolio & Cloud CMS (Supabase + GitHub Pages)
 
-Interactive editorial portfolio for **Prince** — copywriter, marketer, and artist — built with React 19, TypeScript, Vite 6, GSAP ScrollTrigger, Three.js, and an optional local Node + SQLite Admin CMS (`/admin`).
+Interactive editorial portfolio for **Prince** — copywriter, marketer, and artist — built with React 19, TypeScript, Vite 6, GSAP ScrollTrigger, Three.js, and a cloud-backed Admin CMS powered by **Supabase** (Postgres + Auth + Storage + Row-Level Security).
 
 ## Tech Stack
 
-- **Frontend:** React 19, React Router DOM 7, TypeScript 5.7, Vite 6
+- **Frontend & Visual Editor:** React 19, React Router DOM 7, TypeScript 5.7, Vite 6
 - **Animations & 3D:** GSAP + ScrollTrigger, Three.js WebGL interactive envelope
-- **Local CMS Backend (optional for self-hosted editing):** Node.js built-in HTTP server + `node:sqlite` (`server/`)
+- **Cloud CMS Backend:** Supabase (`@supabase/supabase-js`) — Auth, Postgres with RLS, Public CDN Storage (`cms-media`)
+- **Hosting:** GitHub Pages with automated CI/CD via GitHub Actions
 
-## Local Setup
+## Supabase Setup
 
-1. Install dependencies:
+1. Create a free Supabase project at [supabase.com](https://supabase.com/dashboard).
+2. Open the **SQL Editor** in your Supabase project and run [`supabase/schema.sql`](supabase/schema.sql) to create tables (`admin_users`, `site_published`, `site_draft`, `media_assets`, `revisions`, `contact_messages`), Row-Level Security policies, and the `cms-media` Storage bucket.
+3. In **Authentication -> Users**, create your admin user (e.g., `prince@workprince.com`) and register their `user_id` in `public.admin_users`.
+4. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to:
+   - Your local `.env` file (copied from `.env.example`) for local dev.
+   - Your GitHub repository (**Settings -> Secrets and variables -> Actions -> Variables**) so GitHub Actions builds connect the live site and `/admin` dashboard directly to Supabase.
 
-   ```bash
-   npm install
-   ```
+## Local Development
 
-2. Create a local `.env` file from `.env.example` (never commit `.env` or `server/cms.db` to Git):
+```bash
+npm install
+npm run dev
+```
 
-   ```bash
-   cp .env.example .env
-   ```
-
-3. Start the frontend and local CMS backend:
-
-   ```bash
-   # Terminal 1 — SQLite CMS backend (port 3001)
-   npm run server
-
-   # Terminal 2 — Vite dev server (port 5173)
-   npm run dev
-   ```
-
-4. Visit:
-   - Portfolio: `http://localhost:5173/`
-   - Admin Dashboard: `http://localhost:5173/admin`
-
-## GitHub Pages Deployment (Automatic via GitHub Actions)
-
-This repository includes [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), which automatically builds and deploys `dist/` to GitHub Pages whenever changes are pushed to `main`.
-
-- **Base path auto-detection:** Uses `actions/configure-pages@v5` so assets and React Router routes work seamlessly on both project URLs (`https://<user>.github.io/<repo>/`) and user site URLs (`https://<user>.github.io/`).
-- **SPA deep-link support:** Automatically generates `dist/404.html` and `dist/.nojekyll` during `npm run build` so direct reloads on `/work`, `/about`, `/playground`, `/b-roll`, and case study routes render properly.
-- **Static hosting note:** GitHub Pages hosts static files only. The public portfolio displays all copy, galleries, animations, and projects from `src/data/defaultSiteContent.ts`. The `/admin` CMS editor requires running the Node/SQLite backend locally (`npm run server`) or hosting `server/` on a Node host.
+- Live Website: `http://localhost:5173/`
+- Cloud Admin CMS: `http://localhost:5173/admin`
 
 ## Updating Your Live Website
 
-After editing code locally:
-
-```bash
-git add .
-git commit -m "Update portfolio content"
-git push origin main
-```
-
-GitHub Actions will automatically build and publish your updated site to GitHub Pages within ~1 minute.
+- **Via Cloud Admin CMS:** Visit `https://princecraftt.github.io/workprince/admin` from any device, sign in, edit copy/projects/images, and click **Publish Live**. Changes immediately reflect on `https://princecraftt.github.io/workprince/` with no rebuild or local server needed.
+- **Via Code Push:** Push to `main` (`git add . && git commit -m "..." && git push origin main`) and GitHub Actions automatically redeploys GitHub Pages.

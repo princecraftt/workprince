@@ -60,7 +60,10 @@ export const LivePreviewEditor: React.FC<LivePreviewEditorProps> = ({
   const [inspectorGroup, setInspectorGroup] = useState<InspectorGroup>('hero');
   const [previewReady, setPreviewReady] = useState(false);
 
-  const iframeSrc = useMemo(() => `${route}?preview=draft`, [route]);
+  const iframeSrc = useMemo(() => {
+    const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+    return `${base}${route}?preview=draft`;
+  }, [route]);
 
   // Listen for iframe readiness and clicked elements in Click-to-Edit mode
   useEffect(() => {
