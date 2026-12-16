@@ -3,6 +3,18 @@ import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const SPA_ROUTES = [
+  'work',
+  'about',
+  'playground',
+  'b-roll',
+  'creative-direction/product-hunt',
+  'creative-direction/bring-whimsy-and-visitors-to-a-very-B2B-booth',
+  'email-marketing/comic-strip-in-a-drip',
+  'admin',
+  'admin/login',
+];
+
 function githubPagesFallbackPlugin(): Plugin {
   return {
     name: 'github-pages-spa-fallback',
@@ -13,6 +25,11 @@ function githubPagesFallbackPlugin(): Plugin {
       const nojekyll = path.join(distDir, '.nojekyll');
       if (fs.existsSync(indexHtml)) {
         fs.copyFileSync(indexHtml, notFoundHtml);
+        for (const route of SPA_ROUTES) {
+          const routeDir = path.join(distDir, route);
+          fs.mkdirSync(routeDir, { recursive: true });
+          fs.copyFileSync(indexHtml, path.join(routeDir, 'index.html'));
+        }
       }
       if (fs.existsSync(distDir)) {
         fs.writeFileSync(nojekyll, '');
