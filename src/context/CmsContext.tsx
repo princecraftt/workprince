@@ -154,7 +154,7 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
       if (document.visibilityState === 'visible') {
         void loadContent(false);
       }
-    }, 30000);
+    }, 120000);
 
     const rtChannel = supabase
       ? supabase

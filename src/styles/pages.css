@@ -934,8 +934,20 @@
   }
 
   @media (max-width: 640px) {
-    .vh-video-grid {
-      grid-template-columns: 1fr;
+    .vh-video-left {
+      padding: 0.75rem 0.65rem 3.2rem;
+    }
+    .vh-scattered-quote {
+      font-size: clamp(0.56rem, 2.35vw, 0.75rem);
+      line-height: 1.35;
+      gap: 0.25rem;
+    }
+    .vh-film-reel-stage {
+      padding-bottom: 58px;
+    }
+    .vh-film-frame {
+      padding: 0.6rem 0.75rem;
+      font-size: 10px;
     }
   }
 
