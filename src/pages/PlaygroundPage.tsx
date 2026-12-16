@@ -496,11 +496,11 @@ export const PlaygroundPage: React.FC = () => {
                   viewBox="0 0 70 360"
                   fill="none"
                   stroke="#e33529"
-                  strokeWidth="4.5"
+                  strokeWidth="4.8"
                   strokeLinecap="round"
                   aria-hidden="true"
                 >
-                  <path d="M16 14 C 52 54, 54 142, 48 180 C 54 218, 52 306, 16 346" />
+                  <path d="M18 16 C 46 20, 50 156, 56 180 C 50 204, 46 340, 18 344" />
                 </svg>
                 <p className="pga-note hand-glow" data-cms-path="playground.decks.0">
                   {getDeckCaption(

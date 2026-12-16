@@ -2465,10 +2465,19 @@
   .pan-wrap {
     display: flex;
     align-items: center;
-    gap: 12px;
-    flex: 1 1 210px;
-    min-inline-size: 195px;
-    max-inline-size: 290px;
+    gap: 16px;
+    flex: 1 1 260px;
+    min-inline-size: 250px;
+    max-inline-size: 360px;
+    position: relative;
+    z-index: 2;
+  }
+
+  @media (min-width: 810px) {
+    .pan-wrap {
+      margin-inline-start: 16px;
+      margin-inline-end: -140px;
+    }
   }
 
   .pan-bracket-svg {
@@ -2482,7 +2491,7 @@
   .pga-note {
     font-size: clamp(1.85rem, 2.5vw, 2.35rem);
     line-height: 0.94;
-    min-inline-size: 165px;
+    min-inline-size: 220px;
     max-inline-size: 320px;
   }
 
@@ -2647,11 +2656,11 @@
     position: fixed;
     inset-block: 0;
     inset-inline-end: 0;
-    inline-size: min(540px, 100vw);
+    inline-size: min(620px, 100vw);
     background: linear-gradient(
       270deg,
-      rgba(0, 0, 0, 0.95) 55%,
-      rgba(0, 0, 0, 0.65) 80%,
+      rgba(0, 0, 0, 0.95) 66%,
+      rgba(0, 0, 0, 0.72) 86%,
       rgba(0, 0, 0, 0)
     );
     pointer-events: none;
@@ -2711,8 +2720,11 @@
     text-transform: uppercase;
     color: var(--grey-soft);
     white-space: nowrap;
+    padding: 3px 7px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.56);
     text-shadow: 0 1px 10px rgba(0, 0, 0, 0.95);
-    transition: color 0.2s;
+    transition: color 0.2s, background-color 0.2s;
   }
 
   .pm-row[data-current='true'] .pm-label {
