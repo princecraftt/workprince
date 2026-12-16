@@ -49,7 +49,7 @@ export const VideoHero: React.FC = () => {
   const [muted, setMuted] = useState(false);
   const [controlsLive, setControlsLive] = useState(false);
   const [duration, setDuration] = useState(33.73);
-  const [simTime, setSimTime] = useState(0);
+  const simTimeRef = useRef(0);
 
   const lastSecRef = useRef(-1);
   const isSeekingRef = useRef(false);
@@ -73,8 +73,15 @@ export const VideoHero: React.FC = () => {
       ? quoteLines
       : ['LIFE', 'ISN’T A STORYLINE', 'IT’S', 'A COLLECTION OF', 'UNREHEARSED SCENES.'];
 
-  const heroLeftWords = about.videoHeroLines?.[0]?.trim() || 'I WANT A';
-  const heroRightWords = about.videoHeroLines?.[1]?.trim() || 'BIG LIFE.';
+  const allHeroWords = (about.videoHeroLines || [])
+    .join(' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const heroWords = allHeroWords.length >= 2 ? allHeroWords : ['I', 'WANT', 'A', 'BIG', 'LIFE.'];
+  const splitIdx = heroWords.length === 5 ? 3 : Math.ceil(heroWords.length / 2);
+  const heroLeftWords = heroWords.slice(0, splitIdx);
+  const heroRightWords = heroWords.slice(splitIdx);
 
   const syncSeekUI = useCallback(
     (cur: number, dur: number) => {
@@ -112,16 +119,15 @@ export const VideoHero: React.FC = () => {
     const tick = (now: number) => {
       const dt = (now - lastTs) / 1000;
       lastTs = now;
-      setSimTime((prev) => {
-        const next = prev + dt;
-        if (next >= duration) {
-          setPlaying(false);
-          syncSeekUI(0, duration);
-          return 0;
-        }
-        syncSeekUI(next, duration);
-        return next;
-      });
+      const next = simTimeRef.current + dt;
+      if (next >= duration) {
+        simTimeRef.current = 0;
+        setPlaying(false);
+        syncSeekUI(0, duration);
+        return;
+      }
+      simTimeRef.current = next;
+      syncSeekUI(next, duration);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -439,7 +445,7 @@ export const VideoHero: React.FC = () => {
       currentZoomScale = zm;
       syncNavChrome();
 
-      const active = p >= 0.56 && clothPhase <= 0;
+      const active = p >= 0.46 && !isMeltScroll;
       if (active !== activeWindowRef.current) {
         activeWindowRef.current = active;
         setInViewReady(active);
@@ -533,7 +539,7 @@ export const VideoHero: React.FC = () => {
     if (hasRealVideo && videoRef.current) {
       videoRef.current.currentTime = clamped;
     } else {
-      setSimTime(clamped);
+      simTimeRef.current = clamped;
     }
     syncSeekUI(clamped, duration);
   };
@@ -568,7 +574,7 @@ export const VideoHero: React.FC = () => {
                 >
                   <span className="line">
                     <span className="txt">
-                      {heroLeftWords.split(/\s+/).map((word, wIdx) => (
+                      {heroLeftWords.map((word, wIdx) => (
                         <span
                           className="vh-word"
                           style={{ '--i': wIdx } as React.CSSProperties}
@@ -589,10 +595,10 @@ export const VideoHero: React.FC = () => {
                 >
                   <span className="line">
                     <span className="txt">
-                      {heroRightWords.split(/\s+/).map((word, wIdx) => (
+                      {heroRightWords.map((word, wIdx) => (
                         <span
                           className="vh-word"
-                          style={{ '--i': 3 + wIdx } as React.CSSProperties}
+                          style={{ '--i': heroLeftWords.length + wIdx } as React.CSSProperties}
                           key={`${rowIdx}-b-${wIdx}`}
                         >
                           {word}
@@ -667,11 +673,8 @@ export const VideoHero: React.FC = () => {
                 ) : (
                   <div className="vh-film-reel-stage">
                     <div className={`vh-film-frame${playing ? ' is-playing' : ''}`}>
-                      <span className="vh-film-timecode">
-                        {formatSec(simTime)} / {formatSec(duration)}
-                      </span>
                       <span className="vh-film-status">
-                        {playing ? '● REEL PLAYING' : '▶ CLICK TO PLAY'}
+                        {playing ? '● REEL PLAYING' : '▶ CLICK TO PLAY REEL'}
                       </span>
                     </div>
                   </div>

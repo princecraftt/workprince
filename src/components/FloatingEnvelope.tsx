@@ -19,7 +19,11 @@ export const FloatingEnvelope: React.FC = () => {
 
   useEffect(() => {
     const onScroll = () => {
-      setVisible(window.scrollY > window.innerHeight * 0.55);
+      const y = window.scrollY;
+      const ih = window.innerHeight;
+      const sh = document.documentElement.scrollHeight;
+      const nearFooter = y + ih >= sh - 240;
+      setVisible(y > ih * 0.55 && !nearFooter);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });

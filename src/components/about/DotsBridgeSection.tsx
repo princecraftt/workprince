@@ -883,6 +883,24 @@ export const DotsBridgeSection: React.FC = () => {
             </button>
 
             <button
+              className="tl-tool micro tap timeline-mobile-draw"
+              type="button"
+              aria-pressed={touchDraw}
+              onClick={() => {
+                inkApiRef.current?.cancel();
+                setTouchDraw((v) => !v);
+              }}
+            >
+              <span className="tl-tool-bracket" aria-hidden="true">
+                [
+              </span>
+              <span>{touchDraw ? 'done' : 'draw'}</span>
+              <span className="tl-tool-bracket" aria-hidden="true">
+                ]
+              </span>
+            </button>
+
+            <button
               className="tl-tool micro tap"
               type="button"
               aria-label="clean up"

@@ -231,6 +231,10 @@ export const QuotesProse: React.FC = () => {
           const leadWord = splitAt > -1 ? clean.slice(0, splitAt) : clean;
           const restText = splitAt > -1 ? clean.slice(splitAt) : '';
 
+          const lastSpace = restText.lastIndexOf(' ');
+          const midText = lastSpace > -1 ? restText.slice(0, lastSpace + 1) : '';
+          const tailWord = lastSpace > -1 ? restText.slice(lastSpace + 1) : '';
+
           const renderText = (txt: string) =>
             txt.split('.').map((part, pIdx, arr) => (
               <React.Fragment key={pIdx}>
@@ -260,10 +264,22 @@ export const QuotesProse: React.FC = () => {
                       </span>
                     ))}
                   </span>
-                  {renderText(leadWord)}
+                  {tailWord ? renderText(leadWord) : (
+                    <span className="prose-tail">
+                      {renderText(leadWord)}
+                      <span className="fullstop prose-stop">.</span>
+                    </span>
+                  )}
                 </span>
-                {renderText(restText)}
-                <span className="fullstop prose-stop">.</span>
+                {tailWord && (
+                  <>
+                    {renderText(midText)}
+                    <span className="prose-tail">
+                      {renderText(tailWord)}
+                      <span className="fullstop prose-stop">.</span>
+                    </span>
+                  </>
+                )}
               </span>{' '}
             </span>
           );

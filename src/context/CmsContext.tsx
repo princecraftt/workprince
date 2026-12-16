@@ -83,6 +83,7 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
   const [inspectMode, setInspectMode] = useState(false);
   const [selectedEditPath, setSelectedEditPath] = useState<string | null>(null);
   const lastSerializedRef = useRef<string>(JSON.stringify(DEFAULT_SITE_CONTENT));
+  const lastFetchTsRef = useRef<number>(0);
 
   const applyMergedContent = useCallback((incoming: unknown) => {
     const merged = mergeSiteContent(DEFAULT_SITE_CONTENT, incoming);
@@ -93,11 +94,16 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  const loadContent = useCallback(async () => {
+  const loadContent = useCallback(async (force = false) => {
     if (!isSupabaseConfigured) {
       setLoaded(true);
       return;
     }
+    const now = Date.now();
+    if (!force && now - lastFetchTsRef.current < 15000) {
+      return;
+    }
+    lastFetchTsRef.current = now;
     try {
       if (isPreview) {
         const res = await adminApi.getDraftState();
@@ -118,10 +124,10 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [isPreview, applyMergedContent]);
 
   useEffect(() => {
-    void loadContent();
+    void loadContent(true);
   }, [loadContent]);
 
-  // Listen for published broadcasts, tab focus/visibility, and Supabase Realtime updates
+  // Listen for published broadcasts, tab visibility, and Supabase Realtime updates
   useEffect(() => {
     if (isPreview) return;
 
@@ -132,22 +138,21 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
     if (ch) {
       ch.onmessage = (ev) => {
         if (ev.data?.type === 'CMS_PUBLISHED') {
-          void loadContent();
+          void loadContent(true);
         }
       };
     }
 
-    const onVisibilityOrFocus = () => {
+    const onVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void loadContent();
+        void loadContent(false);
       }
     };
-    window.addEventListener('focus', onVisibilityOrFocus);
-    document.addEventListener('visibilitychange', onVisibilityOrFocus);
+    document.addEventListener('visibilitychange', onVisibility);
 
     const pollId = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        void loadContent();
+        void loadContent(false);
       }
     }, 30000);
 
@@ -167,7 +172,7 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
               if (row?.content_json) {
                 applyMergedContent(row.content_json);
               } else {
-                void loadContent();
+                void loadContent(true);
               }
             },
           )
@@ -176,8 +181,7 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
 
     return () => {
       ch?.close();
-      window.removeEventListener('focus', onVisibilityOrFocus);
-      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(pollId);
       if (rtChannel && supabase) {
         void supabase.removeChannel(rtChannel);
@@ -297,7 +301,7 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
       inspectMode,
       selectedEditPath,
       loaded,
-      refreshPublished: loadContent,
+      refreshPublished: () => loadContent(true),
     }),
     [content, isPreview, inspectMode, selectedEditPath, loaded, loadContent],
   );

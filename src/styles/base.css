@@ -120,7 +120,8 @@
     inset-block-start: 1rem;
   }
 
-  .visually-hidden {
+  .visually-hidden,
+  .sr-only {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;

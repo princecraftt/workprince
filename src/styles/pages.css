@@ -990,6 +990,7 @@
     position: relative;
     width: 100%;
     height: 100%;
+    padding-bottom: 44px;
     display: grid;
     place-items: center;
     background: radial-gradient(circle at 42% 38%, #3c2618, #080707 78%);
@@ -1439,6 +1440,16 @@
     cursor: default;
   }
 
+  .timeline-mobile-draw {
+    display: none;
+  }
+
+  @media (max-width: 600px) {
+    .timeline-mobile-draw {
+      display: inline-flex;
+    }
+  }
+
   .timeline-controls {
     z-index: 5;
     bottom: var(--gap-item);
@@ -1778,6 +1789,11 @@
     .mosaic-art {
       width: calc(100vw - 2 * var(--page-pad-x));
     }
+  }
+
+  body:has(.about-page .dots-bridge-stage:is(.is-emerging, .travel-active)) .pf {
+    opacity: 0 !important;
+    pointer-events: none !important;
   }
 
   /* 3. Corkboard (#corkboard) */
@@ -2282,6 +2298,9 @@
   .quotes-prose {
     --font-display: var(--font-bayon);
     --lh-headline: 0.92;
+    --stop-left: 0.0396em;
+    --stop-bottom: 0.586em;
+    --stop-size: 0.1211em;
     background: var(--spring);
     padding: 4rem var(--page-pad-x) 6rem;
     display: grid;
@@ -2301,6 +2320,7 @@
     color: var(--cinnabar);
     text-align: center;
     text-wrap: balance;
+    text-box: trim-both cap alphabetic;
     max-width: none;
     margin-bottom: var(--gap-group);
   }
@@ -2347,7 +2367,8 @@
     vertical-align: top;
   }
 
-  .prose-lead { white-space: nowrap; }
+  .prose-lead,
+  .prose-tail { white-space: nowrap; }
   .prose-n .ch {
     text-align: center;
     width: 1ch;
