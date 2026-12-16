@@ -99,9 +99,38 @@ export const MediaLibraryView: React.FC<MediaLibraryViewProps> = ({
         );
       }
     }
-    if (next.length > 0) {
-      setStaged((prev) => [...prev, ...next]);
+    if (next.length === 0) return;
+
+    // In selectionMode (inside a section editor picker), upload single chosen image immediately
+    // so the user never leaves it stuck un-uploaded in staging.
+    if (selectionMode && next.length === 1 && onSelect) {
+      const targetFolder =
+        customFolderInput.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '') ||
+        uploadFolder ||
+        'general';
+      setUploading(true);
+      try {
+        const s = next[0];
+        const res = await adminApi.uploadMedia({
+          filename: s.filename,
+          mimeType: s.mimeType,
+          dataBase64: s.dataBase64,
+          folder: targetFolder,
+          width: s.width,
+          height: s.height,
+        });
+        await loadMedia();
+        onNotify?.(`Uploaded & selected ${s.filename}`, 'success');
+        onSelect(res.asset);
+        return;
+      } catch (err) {
+        onNotify?.(err instanceof Error ? err.message : 'Upload failed', 'error');
+      } finally {
+        setUploading(false);
+      }
     }
+
+    setStaged((prev) => [...prev, ...next]);
   };
 
   const commitUploads = async () => {
@@ -134,7 +163,7 @@ export const MediaLibraryView: React.FC<MediaLibraryViewProps> = ({
         `Uploaded ${uploadedCount} optimized image${uploadedCount > 1 ? 's' : ''} to /${targetFolder}`,
         'success',
       );
-      if (selectionMode && uploadedCount === 1 && lastAsset && onSelect) {
+      if (selectionMode && lastAsset && onSelect) {
         onSelect(lastAsset);
       }
     } catch (err) {
@@ -211,9 +240,10 @@ export const MediaLibraryView: React.FC<MediaLibraryViewProps> = ({
         <button
           type="button"
           className="adm-btn adm-btn-primary"
+          disabled={uploading}
           onClick={() => fileInputRef.current?.click()}
         >
-          Choose Images from Device
+          {uploading ? 'Optimizing & Uploading…' : 'Choose Images from Device'}
         </button>
       </div>
 

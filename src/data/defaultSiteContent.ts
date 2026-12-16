@@ -105,7 +105,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     shortFilmCaption:
       'a small video i shot with my actor friend about the joy of living alone...',
     shortFilmYoutubeId: '3VtMVO22pgc',
-    shortFilmThumbUrl: 'https://img.youtube.com/vi/3VtMVO22pgc/maxresdefault.jpg',
+    shortFilmThumbUrl: '',
     scatterShotLabel: 'SHOT ON IPHONE 14',
     scatterNote: 'some pictures i’ve clicked of my actor friend ♥',
     scatterPhotos: SCATTER_PHOTOS.map((p) => ({

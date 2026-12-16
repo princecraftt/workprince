@@ -23,6 +23,22 @@ const formatTime = (sec: number) => {
   return `0:${s < 10 ? `0${s}` : s}`;
 };
 
+function renderAccentWord(text: string, word: string, className: string) {
+  const lower = text.toLowerCase();
+  const idx = lower.indexOf(word.toLowerCase());
+  if (idx === -1) return text;
+  const before = text.slice(0, idx);
+  const match = text.slice(idx, idx + word.length);
+  const after = text.slice(idx + word.length);
+  return (
+    <>
+      {before}
+      <span className={className}>{match}</span>
+      {after}
+    </>
+  );
+}
+
 const MOKA_STICKER: CmsCorkboardItem = {
   id: 'cb-s-moka',
   kind: 'sticker',
@@ -512,14 +528,7 @@ export const AboutPage: React.FC = () => {
               ))}
             </div>
             <p className="constellation-copy" data-cms-path="about.constellationText">
-              {about.constellationText.includes('constellation') ? (
-                <>
-                  i’m a <span className="cinnabar">constellation</span>{' '}
-                  {about.constellationText.split('constellation')[1]}
-                </>
-              ) : (
-                about.constellationText
-              )}
+              {renderAccentWord(about.constellationText, 'constellation', 'cinnabar')}
             </p>
           </section>
 
@@ -681,14 +690,7 @@ export const AboutPage: React.FC = () => {
               ))}
             </svg>
             <p className="mosaic-title" data-cms-path="about.mosaicText">
-              {about.mosaicText.includes('mosaic') ? (
-                <>
-                  ...and a <span className="cinnabar">mosaic</span>{' '}
-                  {about.mosaicText.split('mosaic')[1]}
-                </>
-              ) : (
-                about.mosaicText
-              )}
+              {renderAccentWord(about.mosaicText, 'mosaic', 'cinnabar')}
             </p>
           </section>
 
@@ -838,14 +840,7 @@ export const AboutPage: React.FC = () => {
         data-cms-path="about.corkboardItems"
       >
         <h2 className="corkboard-heading" data-cms-path="about.corkboardHeading">
-          {about.corkboardHeading.includes('scrapbook') ? (
-            <>
-              ... and a <span className="corkboard-heading-accent">scrapbook</span>{' '}
-              {about.corkboardHeading.split('scrapbook')[1]}
-            </>
-          ) : (
-            about.corkboardHeading
-          )}
+          {renderAccentWord(about.corkboardHeading, 'scrapbook', 'corkboard-heading-accent')}
         </h2>
 
         <div className="corkboard-frame is-shown">

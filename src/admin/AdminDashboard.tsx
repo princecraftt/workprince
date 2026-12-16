@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type {
   ContactMessage,
+  MediaAsset,
   RevisionItem,
   SiteContent,
 } from '../types/cms';
@@ -73,6 +74,8 @@ export const AdminDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
 
   const [draft, setDraft] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const draftRef = useRef<SiteContent>(DEFAULT_SITE_CONTENT);
+  draftRef.current = draft;
   const [hasServerDraftDiff, setHasServerDraftDiff] = useState(false);
   const [localDirty, setLocalDirty] = useState(false);
   const [version, setVersion] = useState(1);
@@ -86,7 +89,7 @@ export const AdminDashboard: React.FC = () => {
   const [pickerState, setPickerState] = useState<{
     open: boolean;
     folder: string;
-    cb: ((url: string) => void) | null;
+    cb: ((url: string, asset?: MediaAsset) => void) | null;
   }>({ open: false, folder: 'general', cb: null });
 
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'success' | 'error' } | null>(
@@ -158,18 +161,40 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const updateDraft = useCallback((updater: (prev: SiteContent) => SiteContent) => {
-    setDraft((prev) => updater(prev));
+    setDraft((prev) => {
+      const next = updater(prev);
+      draftRef.current = next;
+      return next;
+    });
     setLocalDirty(true);
   }, []);
 
-  const openMediaPicker = useCallback((folder: string, cb: (url: string) => void) => {
-    setPickerState({ open: true, folder, cb });
-  }, []);
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (localDirty) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [localDirty]);
+
+  const openMediaPicker = useCallback(
+    (folder: string, cb: (url: string, asset?: MediaAsset) => void) => {
+      setPickerState({ open: true, folder, cb });
+    },
+    [],
+  );
 
   const handleSaveDraft = async () => {
+    if (saving || publishing) return;
     setSaving(true);
     try {
-      const res = await adminApi.saveDraft(draft, `Saved draft from ${TAB_TITLES[activeTab]}`);
+      const res = await adminApi.saveDraft(
+        draftRef.current,
+        `Saved draft from ${TAB_TITLES[activeTab]}`,
+      );
       setHasServerDraftDiff(res.hasUnpublishedChanges);
       setLocalDirty(false);
       await loadWorkspaceData();
@@ -182,10 +207,11 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const handlePublish = async () => {
+    if (publishing || saving) return;
     setPublishing(true);
     try {
       const res = await adminApi.publish(
-        draft,
+        draftRef.current,
         `Published live updates from ${TAB_TITLES[activeTab]}`,
       );
       setVersion(res.version);
@@ -825,7 +851,7 @@ export const AdminDashboard: React.FC = () => {
         defaultFolder={pickerState.folder}
         onClose={() => setPickerState({ open: false, folder: 'general', cb: null })}
         onSelect={(asset) => {
-          pickerState.cb?.(asset.url);
+          pickerState.cb?.(asset.url, asset);
           notify(`Selected ${asset.original_name}`, 'success');
         }}
         onNotify={notify}

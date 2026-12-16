@@ -9,13 +9,26 @@ export interface OptimizedImageResult {
   optimizedBytes: number;
 }
 
-const ACCEPTED_MIME_TYPES = new Set([
-  'image/jpeg',
-  'image/jpg',
-  'image/png',
-  'image/webp',
-  'image/svg+xml',
-]);
+const EXT_TO_MIME: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.jfif': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+};
+
+function inferMimeType(file: File): string {
+  const raw = (file.type || '').toLowerCase();
+  if (raw === 'image/pjpeg') return 'image/jpeg';
+  if (raw === 'image/x-png') return 'image/png';
+  if (raw && raw.startsWith('image/')) return raw;
+  const match = file.name.toLowerCase().match(/\.[a-z0-9]+$/);
+  if (match && EXT_TO_MIME[match[0]]) {
+    return EXT_TO_MIME[match[0]];
+  }
+  return '';
+}
 
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -41,15 +54,15 @@ function dataUrlByteSize(dataUrl: string): number {
 }
 
 /**
- * Validates and optimizes JPG, PNG, WEBP, or SVG images on the client
- * while preserving original aspect ratio and alpha channels.
+ * Validates and optimizes JPG, PNG, WEBP, SVG (or browser-decodable raster images)
+ * on the client while preserving original aspect ratio and alpha channels.
  */
 export async function prepareAndOptimizeImage(
   file: File,
   maxDimension = 2000,
 ): Promise<OptimizedImageResult> {
-  const mime = (file.type || '').toLowerCase();
-  if (!ACCEPTED_MIME_TYPES.has(mime)) {
+  const mime = inferMimeType(file);
+  if (!mime) {
     throw new Error('Unsupported format. Please select a JPG, PNG, WEBP, or SVG file.');
   }
 
@@ -96,13 +109,15 @@ export async function prepareAndOptimizeImage(
   }
   ctx.drawImage(img, 0, 0, targetW, targetH);
 
-  // Preserve PNG transparency (e.g. hero cutout); optimize JPEG/WEBP at 0.88 quality
+  // Preserve PNG transparency; optimize JPEG/WEBP at 0.88 quality; convert exotic raster types to PNG
+  const isNativeSupported =
+    mime === 'image/jpeg' || mime === 'image/jpg' || mime === 'image/png' || mime === 'image/webp';
   const targetMime =
-    mime === 'image/png'
-      ? 'image/png'
-      : mime === 'image/webp'
-        ? 'image/webp'
-        : 'image/jpeg';
+    mime === 'image/webp'
+      ? 'image/webp'
+      : mime === 'image/jpeg' || mime === 'image/jpg'
+        ? 'image/jpeg'
+        : 'image/png';
 
   const optimizedDataUrl =
     targetMime === 'image/png'
@@ -111,8 +126,8 @@ export async function prepareAndOptimizeImage(
 
   const optimizedBytes = dataUrlByteSize(optimizedDataUrl);
 
-  // Only adopt re-encoded version if we resized OR reduced byte size
-  const useOriginal = scale === 1 && optimizedBytes >= file.size;
+  // Only adopt re-encoded version if we resized, converted format, OR reduced byte size
+  const useOriginal = isNativeSupported && scale === 1 && optimizedBytes >= file.size;
   const finalDataUrl = useOriginal ? rawDataUrl : optimizedDataUrl;
 
   return {

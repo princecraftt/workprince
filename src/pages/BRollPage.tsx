@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCms } from '../context/CmsContext';
+import { resolveAssetUrl } from '../lib/assetUrl';
 import { BROLL_ITEMS, BRollItem, getBrollSvgUri, wobble } from '../data/brollMedia';
 
 interface FlyingState {
@@ -77,7 +78,7 @@ export const BRollPage: React.FC = () => {
           ...it,
           caption: ov?.caption || it.caption,
         },
-        src: ov?.imageUrl || getBrollSvgUri(it),
+        src: ov?.imageUrl ? resolveAssetUrl(ov.imageUrl) : getBrollSvgUri(it),
       };
     });
 
@@ -96,7 +97,7 @@ export const BRollPage: React.FC = () => {
         ],
         scene: 0,
       },
-      src: c.imageUrl,
+      src: resolveAssetUrl(c.imageUrl),
     }));
 
     return [...customs, ...base];
@@ -246,7 +247,7 @@ export const BRollPage: React.FC = () => {
       ro.disconnect();
       window.removeEventListener('resize', measureGrid);
     };
-  }, [measureGrid, cols, sets]);
+  }, [measureGrid, cols, sets, activeItems]);
 
   // Navbar auto-hide on desktop wheel / drag below y = 88px
   useEffect(() => {

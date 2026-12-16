@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCms } from '../context/CmsContext';
+import { resolveAssetUrl } from '../lib/assetUrl';
 import {
   AEGISUB_DESK_URI,
   ALBUM_DECKS,
@@ -19,14 +20,16 @@ export const PlaygroundPage: React.FC = () => {
   const scatterPhotos = useMemo(() => {
     const baseById = new Map(SCATTER_PHOTOS.map((p) => [p.id, p]));
     if (!pg.scatterPhotos || pg.scatterPhotos.length === 0) {
-      return SCATTER_PHOTOS;
+      return [];
     }
     return pg.scatterPhotos.map((p, idx) => {
-      const fallback = baseById.get(p.id) || SCATTER_PHOTOS[idx];
+      const fallback = baseById.get(p.id);
       return {
         ...p,
-        src: p.imageUrl || fallback?.src || '',
-        col4Row: p.col4Row ?? fallback?.col4Row,
+        src: p.imageUrl
+          ? resolveAssetUrl(p.imageUrl)
+          : fallback?.src || SCATTER_PHOTOS[idx % SCATTER_PHOTOS.length]?.src || '',
+        col4Row: p.col4Row ?? fallback?.col4Row ?? (idx >= 9 && idx < 12 ? idx - 8 : undefined),
       };
     });
   }, [pg.scatterPhotos]);
@@ -38,11 +41,13 @@ export const PlaygroundPage: React.FC = () => {
       const baseCardMap = new Map(baseDeck.cards.map((c) => [c.id, c]));
       return {
         ...baseDeck,
-        cards: cmsDeck.cards.map((card, i) => ({
+        cards: (cmsDeck.cards || []).map((card, i) => ({
           id: card.id,
           title: card.title,
           sub: card.sub,
-          src: card.imageUrl || baseCardMap.get(card.id)?.src || baseDeck.cards[i]?.src || '',
+          src: card.imageUrl
+            ? resolveAssetUrl(card.imageUrl)
+            : baseCardMap.get(card.id)?.src || baseDeck.cards[i]?.src || '',
         })),
       };
     });
@@ -168,8 +173,9 @@ export const PlaygroundPage: React.FC = () => {
   }, [activeModalDeck, canvaOpen, activeScatterId, pmOpen, closeScatter]);
 
   const openDeckModal = (deck: AlbumDeckConfig) => {
+    if (deck.cards.length === 0) return;
     setActiveModalDeck(deck);
-    setModalIndex(deckOrder[deck.id] ?? 0);
+    setModalIndex((deckOrder[deck.id] ?? 0) % deck.cards.length);
   };
 
   const closeDeckModal = () => {
@@ -180,6 +186,7 @@ export const PlaygroundPage: React.FC = () => {
   };
 
   const scrubDeck = (deck: AlbumDeckConfig, dir: 1 | -1) => {
+    if (deck.cards.length === 0) return;
     setDeckOrder((prev) => ({
       ...prev,
       [deck.id]: ((prev[deck.id] ?? 0) + dir + deck.cards.length) % deck.cards.length,
@@ -187,7 +194,7 @@ export const PlaygroundPage: React.FC = () => {
   };
 
   const renderDeck = (deck: AlbumDeckConfig) => {
-    const topIdx = deckOrder[deck.id] ?? 0;
+    const topIdx = deck.cards.length > 0 ? (deckOrder[deck.id] ?? 0) % deck.cards.length : 0;
     const isNarrow = typeof window !== 'undefined' && window.innerWidth < 810;
     const w = isNarrow ? deck.widthMobile : deck.widthDesktop;
     const h = w / deck.aspect;
@@ -248,12 +255,14 @@ export const PlaygroundPage: React.FC = () => {
   const getDeckCaption = (id: string, fallback: string) =>
     pg.decks?.find((d) => d.id === id)?.caption || fallback;
 
-  const shortThumbSrc =
-    pg.shortFilmThumbUrl ||
-    `https://img.youtube.com/vi/${pg.shortFilmYoutubeId || '3VtMVO22pgc'}/maxresdefault.jpg`;
-  const canvaCoverSrc = pg.canvaCoverUrl || CANVA_COVER_URI;
-  const amrakCreditsSrc = pg.amrakCreditsUrl || AMRAK_CREDITS_URI;
-  const aegisubSrc = pg.aegisubImageUrl || AEGISUB_DESK_URI;
+  const shortThumbSrc = pg.shortFilmThumbUrl
+    ? resolveAssetUrl(pg.shortFilmThumbUrl)
+    : `https://img.youtube.com/vi/${pg.shortFilmYoutubeId || '3VtMVO22pgc'}/maxresdefault.jpg`;
+  const canvaCoverSrc = pg.canvaCoverUrl ? resolveAssetUrl(pg.canvaCoverUrl) : CANVA_COVER_URI;
+  const amrakCreditsSrc = pg.amrakCreditsUrl
+    ? resolveAssetUrl(pg.amrakCreditsUrl)
+    : AMRAK_CREDITS_URI;
+  const aegisubSrc = pg.aegisubImageUrl ? resolveAssetUrl(pg.aegisubImageUrl) : AEGISUB_DESK_URI;
 
   return (
     <main id="content" className="playground-page">
@@ -520,7 +529,7 @@ export const PlaygroundPage: React.FC = () => {
 
             <div id={hobbiesDeck.sectionId} className="pga-unit pga-unit--stack" style={{ alignItems: 'center' }}>
               <p className="pga-note hand-glow" style={{ transform: 'rotate(-4deg)' }} data-cms-path="playground.decks.3">
-                {getDeckCaption('hobbies', 'i love getting my hands dirty.')}
+                {getDeckCaption('things-i-make', 'i love getting my hands dirty.')}
               </p>
               {renderDeck(hobbiesDeck)}
             </div>
@@ -529,7 +538,7 @@ export const PlaygroundPage: React.FC = () => {
           {/* Bottom Full-Width Row: LinkedIn Banners */}
           <div id={bannersDeck.sectionId} className="pga-banners-row">
             <p className="pga-note hand-glow" style={{ maxWidth: 'none' }} data-cms-path="playground.decks.4">
-              {getDeckCaption('banners', 'some linkedin banners i made')}
+              {getDeckCaption('linkedin-banners', 'some linkedin banners i made')}
             </p>
             {renderDeck(bannersDeck)}
           </div>

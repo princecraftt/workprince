@@ -28,9 +28,15 @@ const ScrollManager: React.FC = () => {
 
 const AppShell: React.FC = () => {
   const { pathname } = useLocation();
-  const { isPreview } = useCms();
+  const { isPreview, refreshPublished } = useCms();
   const isAdminRoute = pathname.startsWith('/admin');
   const [preloaderDone, setPreloaderDone] = useState(false);
+
+  useEffect(() => {
+    if (!isAdminRoute && !isPreview) {
+      void refreshPublished();
+    }
+  }, [pathname, isAdminRoute, isPreview, refreshPublished]);
 
   return (
     <>

@@ -4,12 +4,13 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import type { SiteContent } from '../types/cms';
 import { DEFAULT_SITE_CONTENT } from '../data/defaultSiteContent';
 import { adminApi } from '../lib/adminApi';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { resolveAssetUrl } from '../lib/assetUrl';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -81,6 +82,16 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
   const [loaded, setLoaded] = useState(false);
   const [inspectMode, setInspectMode] = useState(false);
   const [selectedEditPath, setSelectedEditPath] = useState<string | null>(null);
+  const lastSerializedRef = useRef<string>(JSON.stringify(DEFAULT_SITE_CONTENT));
+
+  const applyMergedContent = useCallback((incoming: unknown) => {
+    const merged = mergeSiteContent(DEFAULT_SITE_CONTENT, incoming);
+    const serialized = JSON.stringify(merged);
+    if (serialized !== lastSerializedRef.current) {
+      lastSerializedRef.current = serialized;
+      setContent(merged);
+    }
+  }, []);
 
   const loadContent = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -91,12 +102,12 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
       if (isPreview) {
         const res = await adminApi.getDraftState();
         if (res.draft) {
-          setContent(mergeSiteContent(DEFAULT_SITE_CONTENT, res.draft));
+          applyMergedContent(res.draft);
         }
       } else {
         const res = await adminApi.getPublishedContent();
         if (res.content) {
-          setContent(mergeSiteContent(DEFAULT_SITE_CONTENT, res.content));
+          applyMergedContent(res.content);
         }
       }
     } catch {
@@ -104,23 +115,75 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
     } finally {
       setLoaded(true);
     }
-  }, [isPreview]);
+  }, [isPreview, applyMergedContent]);
 
   useEffect(() => {
     void loadContent();
   }, [loadContent]);
 
-  // Listen for published broadcasts from Admin Panel in other tabs/windows
+  // Listen for published broadcasts, tab focus/visibility, and Supabase Realtime updates
   useEffect(() => {
-    if (isPreview || typeof BroadcastChannel === 'undefined') return;
-    const ch = new BroadcastChannel('workprince-cms');
-    ch.onmessage = (ev) => {
-      if (ev.data?.type === 'CMS_PUBLISHED') {
+    if (isPreview) return;
+
+    const ch =
+      typeof BroadcastChannel !== 'undefined'
+        ? new BroadcastChannel('workprince-cms')
+        : null;
+    if (ch) {
+      ch.onmessage = (ev) => {
+        if (ev.data?.type === 'CMS_PUBLISHED') {
+          void loadContent();
+        }
+      };
+    }
+
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
         void loadContent();
       }
     };
-    return () => ch.close();
-  }, [isPreview, loadContent]);
+    window.addEventListener('focus', onVisibilityOrFocus);
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
+
+    const pollId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadContent();
+      }
+    }, 30000);
+
+    const rtChannel = supabase
+      ? supabase
+          .channel('site_published_live_sync')
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'site_published',
+              filter: 'id=eq.1',
+            },
+            (payload) => {
+              const row = payload.new as { content_json?: unknown } | undefined;
+              if (row?.content_json) {
+                applyMergedContent(row.content_json);
+              } else {
+                void loadContent();
+              }
+            },
+          )
+          .subscribe()
+      : null;
+
+    return () => {
+      ch?.close();
+      window.removeEventListener('focus', onVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+      window.clearInterval(pollId);
+      if (rtChannel && supabase) {
+        void supabase.removeChannel(rtChannel);
+      }
+    };
+  }, [isPreview, loadContent, applyMergedContent]);
 
   // Live preview postMessage bridge when embedded inside Admin Visual Builder
   useEffect(() => {
@@ -131,7 +194,7 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({
       if (!data || typeof data !== 'object') return;
       if (data.type === 'CMS_PREVIEW_STATE') {
         if (data.content) {
-          setContent(mergeSiteContent(DEFAULT_SITE_CONTENT, data.content));
+          applyMergedContent(data.content);
         }
         if (typeof data.inspectMode === 'boolean') {
           setInspectMode(data.inspectMode);

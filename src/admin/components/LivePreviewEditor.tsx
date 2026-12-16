@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { SiteContent } from '../../types/cms';
+import type { MediaAsset, SiteContent } from '../../types/cms';
 import {
   AboutEditor,
   GalleryPlaygroundEditor,
@@ -13,7 +13,7 @@ import {
 interface LivePreviewEditorProps {
   draft: SiteContent;
   onChange: (updater: (prev: SiteContent) => SiteContent) => void;
-  onPickMedia: (folder: string, cb: (url: string) => void) => void;
+  onPickMedia: (folder: string, cb: (url: string, asset?: MediaAsset) => void) => void;
 }
 
 type InspectorGroup =

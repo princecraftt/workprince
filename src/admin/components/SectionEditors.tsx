@@ -1,12 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { resolveAssetUrl } from '../../lib/assetUrl';
 import type {
   CmsBRollCustomItem,
   CmsCorkboardItem,
   CmsFaqItem,
   CmsFilmItem,
+  CmsManifestoQuote,
+  CmsPlaygroundCard,
+  CmsPlaygroundScatterPhoto,
+  CmsTimelinePoint,
   CmsWorkProject,
   HomeSectionId,
+  MediaAsset,
   SiteContent,
 } from '../../types/cms';
 import { BROLL_ITEMS, getBrollSvgUri } from '../../data/brollMedia';
@@ -14,7 +19,7 @@ import { BROLL_ITEMS, getBrollSvgUri } from '../../data/brollMedia';
 export interface EditorCommonProps {
   draft: SiteContent;
   onChange: (updater: (prev: SiteContent) => SiteContent) => void;
-  onPickMedia: (folder: string, cb: (url: string) => void) => void;
+  onPickMedia: (folder: string, cb: (url: string, asset?: MediaAsset) => void) => void;
   highlightPath?: string | null;
 }
 
@@ -24,7 +29,7 @@ export const ImageField: React.FC<{
   folder: string;
   placeholder?: string;
   onChange: (val: string) => void;
-  onPickMedia: (folder: string, cb: (url: string) => void) => void;
+  onPickMedia: (folder: string, cb: (url: string, asset?: MediaAsset) => void) => void;
 }> = ({ label, value, folder, placeholder, onChange, onPickMedia }) => (
   <div className="adm-field">
     <label>{label}</label>
@@ -786,6 +791,36 @@ export const AboutEditor: React.FC<EditorCommonProps> = ({
     }));
   };
 
+  const addTimelinePoint = () => {
+    const num = String(draft.about.timelinePoints.length + 1).padStart(2, '0');
+    const next: CmsTimelinePoint = {
+      id: `tl-${Date.now()}`,
+      index: num,
+      x: 50,
+      y: 50,
+      color: '#e33529',
+      year: '2026',
+      title: 'New Chapter',
+      story: 'Describe this milestone or turning point.',
+    };
+    onChange((p) => ({
+      ...p,
+      about: { ...p.about, timelinePoints: [...p.about.timelinePoints, next] },
+    }));
+  };
+
+  const addManifestoQuote = () => {
+    const num = String(draft.about.manifestoQuotes.length + 1).padStart(3, '0');
+    const next: CmsManifestoQuote = {
+      index: num,
+      text: 'New lesson learned along the way.',
+    };
+    onChange((p) => ({
+      ...p,
+      about: { ...p.about, manifestoQuotes: [...p.about.manifestoQuotes, next] },
+    }));
+  };
+
   return (
     <>
       <div className="adm-card">
@@ -973,9 +1008,9 @@ export const AboutEditor: React.FC<EditorCommonProps> = ({
                 />
               </div>
             </div>
-            {item.kind === 'polaroid' && (
+            {(item.kind === 'polaroid' || item.kind === 'sticker') && (
               <ImageField
-                label="Polaroid Photo (optional)"
+                label={item.kind === 'sticker' ? 'Sticker Image (optional)' : 'Polaroid Photo (optional)'}
                 value={item.imageUrl || ''}
                 folder="about"
                 onChange={(url) =>
@@ -992,6 +1027,117 @@ export const AboutEditor: React.FC<EditorCommonProps> = ({
                 onPickMedia={onPickMedia}
               />
             )}
+          </div>
+        ))}
+      </div>
+
+      <div className="adm-card">
+        <div className="adm-card-head">
+          <div>
+            <h3 className="adm-card-title">Interactive Timeline Dots ({draft.about.timelinePoints.length})</h3>
+            <p className="adm-card-sub">Edit milestone stories, years, and add or remove dots.</p>
+          </div>
+          <button type="button" className="adm-btn adm-btn-sm" onClick={addTimelinePoint}>
+            + Add Milestone
+          </button>
+        </div>
+
+        {draft.about.timelinePoints.map((pt, idx) => (
+          <div key={pt.id} className="adm-item-card">
+            <div className="adm-item-row">
+              <strong>
+                {pt.index} · {pt.title} ({pt.year})
+              </strong>
+              <button
+                type="button"
+                className="adm-btn adm-btn-danger adm-btn-sm"
+                onClick={() =>
+                  onChange((p) => ({
+                    ...p,
+                    about: {
+                      ...p.about,
+                      timelinePoints: p.about.timelinePoints.filter((_, i) => i !== idx),
+                    },
+                  }))
+                }
+              >
+                Delete
+              </button>
+            </div>
+            <div className="adm-grid-3">
+              <div className="adm-field">
+                <label>Title</label>
+                <input
+                  className="adm-input"
+                  value={pt.title}
+                  onChange={(e) =>
+                    onChange((p) => ({
+                      ...p,
+                      about: {
+                        ...p.about,
+                        timelinePoints: p.about.timelinePoints.map((t, i) =>
+                          i === idx ? { ...t, title: e.target.value } : t,
+                        ),
+                      },
+                    }))
+                  }
+                />
+              </div>
+              <div className="adm-field">
+                <label>Year</label>
+                <input
+                  className="adm-input"
+                  value={pt.year}
+                  onChange={(e) =>
+                    onChange((p) => ({
+                      ...p,
+                      about: {
+                        ...p.about,
+                        timelinePoints: p.about.timelinePoints.map((t, i) =>
+                          i === idx ? { ...t, year: e.target.value } : t,
+                        ),
+                      },
+                    }))
+                  }
+                />
+              </div>
+              <div className="adm-field">
+                <label>Index</label>
+                <input
+                  className="adm-input"
+                  value={pt.index}
+                  onChange={(e) =>
+                    onChange((p) => ({
+                      ...p,
+                      about: {
+                        ...p.about,
+                        timelinePoints: p.about.timelinePoints.map((t, i) =>
+                          i === idx ? { ...t, index: e.target.value } : t,
+                        ),
+                      },
+                    }))
+                  }
+                />
+              </div>
+            </div>
+            <div className="adm-field" style={{ marginBottom: 0 }}>
+              <label>Story Text</label>
+              <textarea
+                className="adm-textarea"
+                value={pt.story}
+                onChange={(e) =>
+                  onChange((p) => ({
+                    ...p,
+                    about: {
+                      ...p.about,
+                      timelinePoints: p.about.timelinePoints.map((t, i) =>
+                        i === idx ? { ...t, story: e.target.value } : t,
+                      ),
+                    },
+                  }))
+                }
+              />
+            </div>
           </div>
         ))}
       </div>
@@ -1038,7 +1184,7 @@ export const AboutEditor: React.FC<EditorCommonProps> = ({
                 Delete
               </button>
             </div>
-            <div className="adm-grid-2">
+            <div className="adm-grid-3">
               <div className="adm-field">
                 <label>Title</label>
                 <input
@@ -1058,10 +1204,10 @@ export const AboutEditor: React.FC<EditorCommonProps> = ({
                 />
               </div>
               <div className="adm-field">
-                <label>Director & Year</label>
+                <label>Director</label>
                 <input
                   className="adm-input"
-                  value={`${film.director} (${film.year})`}
+                  value={film.director}
                   onChange={(e) =>
                     onChange((p) => ({
                       ...p,
@@ -1069,6 +1215,24 @@ export const AboutEditor: React.FC<EditorCommonProps> = ({
                         ...p.about,
                         films: p.about.films.map((f, i) =>
                           i === idx ? { ...f, director: e.target.value } : f,
+                        ),
+                      },
+                    }))
+                  }
+                />
+              </div>
+              <div className="adm-field">
+                <label>Year</label>
+                <input
+                  className="adm-input"
+                  value={film.year}
+                  onChange={(e) =>
+                    onChange((p) => ({
+                      ...p,
+                      about: {
+                        ...p.about,
+                        films: p.about.films.map((f, i) =>
+                          i === idx ? { ...f, year: e.target.value } : f,
                         ),
                       },
                     }))
@@ -1102,6 +1266,9 @@ export const AboutEditor: React.FC<EditorCommonProps> = ({
           <div>
             <h3 className="adm-card-title">Manifesto Lessons ({draft.about.manifestoQuotes.length})</h3>
           </div>
+          <button type="button" className="adm-btn adm-btn-sm" onClick={addManifestoQuote}>
+            + Add Lesson
+          </button>
         </div>
         <div className="adm-field">
           <label>Manifesto Heading</label>
@@ -1117,23 +1284,40 @@ export const AboutEditor: React.FC<EditorCommonProps> = ({
           />
         </div>
         {draft.about.manifestoQuotes.map((q, idx) => (
-          <div key={q.index} className="adm-field">
-            <label>{q.index}</label>
-            <input
-              className="adm-input"
-              value={q.text}
-              onChange={(e) =>
+          <div key={q.index + idx} style={{ display: 'flex', gap: 8, alignItems: 'end', marginBottom: 10 }}>
+            <div className="adm-field" style={{ flex: 1, marginBottom: 0 }}>
+              <label>{q.index}</label>
+              <input
+                className="adm-input"
+                value={q.text}
+                onChange={(e) =>
+                  onChange((p) => ({
+                    ...p,
+                    about: {
+                      ...p.about,
+                      manifestoQuotes: p.about.manifestoQuotes.map((mq, i) =>
+                        i === idx ? { ...mq, text: e.target.value } : mq,
+                      ),
+                    },
+                  }))
+                }
+              />
+            </div>
+            <button
+              type="button"
+              className="adm-btn adm-btn-danger adm-btn-sm"
+              onClick={() =>
                 onChange((p) => ({
                   ...p,
                   about: {
                     ...p.about,
-                    manifestoQuotes: p.about.manifestoQuotes.map((mq, i) =>
-                      i === idx ? { ...mq, text: e.target.value } : mq,
-                    ),
+                    manifestoQuotes: p.about.manifestoQuotes.filter((_, i) => i !== idx),
                   },
                 }))
               }
-            />
+            >
+              Delete
+            </button>
           </div>
         ))}
       </div>
@@ -1146,14 +1330,17 @@ export const GalleryPlaygroundEditor: React.FC<EditorCommonProps> = ({
   onChange,
   onPickMedia,
 }) => {
+  const [brollSearch, setBrollSearch] = useState('');
+  const [showAllBroll, setShowAllBroll] = useState(false);
+
   const addCustomBroll = () => {
-    onPickMedia('b-roll', (url) => {
+    onPickMedia('b-roll', (url, asset) => {
       const next: CmsBRollCustomItem = {
         id: `broll-custom-${Date.now()}`,
-        caption: 'New uploaded B-roll frame',
+        caption: asset?.original_name?.replace(/\.[^.]+$/, '') || 'New uploaded B-roll frame',
         imageUrl: url,
-        w: 400,
-        h: 500,
+        w: asset?.width && asset.width > 0 ? asset.width : 400,
+        h: asset?.height && asset.height > 0 ? asset.height : 500,
       };
       onChange((p) => ({
         ...p,
@@ -1162,7 +1349,60 @@ export const GalleryPlaygroundEditor: React.FC<EditorCommonProps> = ({
     });
   };
 
+  const addScatterPhoto = () => {
+    onPickMedia('playground', (url) => {
+      const idx = draft.playground.scatterPhotos.length;
+      const next: CmsPlaygroundScatterPhoto = {
+        id: `sg-${Date.now()}`,
+        label: `Portrait ${idx + 1}`,
+        imageUrl: url,
+        x: ((idx * 3.7) % 14) - 7,
+        y: 8.5,
+        r: ((idx % 3) - 1) * 0.9,
+      };
+      onChange((p) => ({
+        ...p,
+        playground: {
+          ...p.playground,
+          scatterPhotos: [...p.playground.scatterPhotos, next],
+        },
+      }));
+    });
+  };
+
+  const addDeckCard = (deckIdx: number) => {
+    onPickMedia('playground', (url, asset) => {
+      const nextCard: CmsPlaygroundCard = {
+        id: `card-${Date.now()}`,
+        title: asset?.original_name?.replace(/\.[^.]+$/, '').toUpperCase() || 'NEW CARD',
+        sub: 'Custom slide',
+        imageUrl: url,
+      };
+      onChange((p) => ({
+        ...p,
+        playground: {
+          ...p.playground,
+          decks: p.playground.decks.map((d, di) =>
+            di === deckIdx ? { ...d, cards: [...d.cards, nextCard] } : d,
+          ),
+        },
+      }));
+    });
+  };
+
   const removedSet = new Set(draft.broll.removedDefaultIds || []);
+  const brollQuery = brollSearch.trim().toLowerCase();
+  const visibleBuiltinBroll = (
+    brollQuery
+      ? BROLL_ITEMS.filter(
+          (item) =>
+            item.caption.toLowerCase().includes(brollQuery) ||
+            String(item.id).includes(brollQuery),
+        )
+      : showAllBroll
+        ? BROLL_ITEMS
+        : BROLL_ITEMS.slice(0, 12)
+  );
 
   return (
     <>
@@ -1231,6 +1471,22 @@ export const GalleryPlaygroundEditor: React.FC<EditorCommonProps> = ({
             />
           </div>
           <div className="adm-field">
+            <label>Photography Micro Label</label>
+            <input
+              className="adm-input"
+              value={draft.playground.scatterShotLabel}
+              onChange={(e) =>
+                onChange((p) => ({
+                  ...p,
+                  playground: { ...p.playground, scatterShotLabel: e.target.value },
+                }))
+              }
+            />
+          </div>
+        </div>
+
+        <div className="adm-grid-3">
+          <div className="adm-field">
             <label>Canva Featured Note</label>
             <input
               className="adm-input"
@@ -1239,6 +1495,32 @@ export const GalleryPlaygroundEditor: React.FC<EditorCommonProps> = ({
                 onChange((p) => ({
                   ...p,
                   playground: { ...p.playground, canvaNote: e.target.value },
+                }))
+              }
+            />
+          </div>
+          <div className="adm-field">
+            <label>Canva Tag</label>
+            <input
+              className="adm-input"
+              value={draft.playground.canvaTag}
+              onChange={(e) =>
+                onChange((p) => ({
+                  ...p,
+                  playground: { ...p.playground, canvaTag: e.target.value },
+                }))
+              }
+            />
+          </div>
+          <div className="adm-field">
+            <label>Canva Embed URL</label>
+            <input
+              className="adm-input"
+              value={draft.playground.canvaEmbedUrl}
+              onChange={(e) =>
+                onChange((p) => ({
+                  ...p,
+                  playground: { ...p.playground, canvaEmbedUrl: e.target.value },
                 }))
               }
             />
@@ -1287,12 +1569,64 @@ export const GalleryPlaygroundEditor: React.FC<EditorCommonProps> = ({
           </div>
         </div>
 
-        <h4 style={{ margin: '14px 0 8px', fontSize: 13.5 }}>Scatter Photography ({draft.playground.scatterPhotos.length})</h4>
+        <div className="adm-grid-2">
+          <ImageField
+            label="Amrak Documentary Thumbnail"
+            value={draft.playground.amrakCreditsUrl}
+            folder="playground"
+            onChange={(url) =>
+              onChange((p) => ({
+                ...p,
+                playground: { ...p.playground, amrakCreditsUrl: url },
+              }))
+            }
+            onPickMedia={onPickMedia}
+          />
+          <ImageField
+            label="Aegisub Workbench Screenshot"
+            value={draft.playground.aegisubImageUrl}
+            folder="playground"
+            onChange={(url) =>
+              onChange((p) => ({
+                ...p,
+                playground: { ...p.playground, aegisubImageUrl: url },
+              }))
+            }
+            onPickMedia={onPickMedia}
+          />
+        </div>
+
+        <div className="adm-item-row" style={{ margin: '14px 0 8px' }}>
+          <h4 style={{ margin: 0, fontSize: 13.5 }}>
+            Scatter Photography ({draft.playground.scatterPhotos.length})
+          </h4>
+          <button type="button" className="adm-btn adm-btn-sm" onClick={addScatterPhoto}>
+            + Add Photo
+          </button>
+        </div>
         <div className="adm-grid-2">
           {draft.playground.scatterPhotos.map((sp, idx) => (
             <div key={sp.id} className="adm-item-card" style={{ marginBottom: 0 }}>
+              <div className="adm-item-row">
+                <strong>Photo #{idx + 1}</strong>
+                <button
+                  type="button"
+                  className="adm-btn adm-btn-danger adm-btn-sm"
+                  onClick={() =>
+                    onChange((p) => ({
+                      ...p,
+                      playground: {
+                        ...p.playground,
+                        scatterPhotos: p.playground.scatterPhotos.filter((_, i) => i !== idx),
+                      },
+                    }))
+                  }
+                >
+                  Delete
+                </button>
+              </div>
               <div className="adm-field">
-                <label>Photo #{idx + 1} Label</label>
+                <label>Label</label>
                 <input
                   className="adm-input"
                   value={sp.label}
@@ -1326,6 +1660,125 @@ export const GalleryPlaygroundEditor: React.FC<EditorCommonProps> = ({
                 }
                 onPickMedia={onPickMedia}
               />
+            </div>
+          ))}
+        </div>
+
+        <div style={{ marginTop: 18 }}>
+          <h4 style={{ margin: '0 0 8px', fontSize: 13.5 }}>
+            Album Decks & Carousels ({draft.playground.decks.length})
+          </h4>
+          {draft.playground.decks.map((deck, dIdx) => (
+            <div key={deck.id} className="adm-item-card">
+              <div className="adm-item-row">
+                <strong>
+                  Deck · {deck.title} ({deck.cards.length} cards)
+                </strong>
+                <button
+                  type="button"
+                  className="adm-btn adm-btn-sm"
+                  onClick={() => addDeckCard(dIdx)}
+                >
+                  + Add Card
+                </button>
+              </div>
+              <div className="adm-field">
+                <label>Deck Caption</label>
+                <input
+                  className="adm-input"
+                  value={deck.caption}
+                  onChange={(e) =>
+                    onChange((p) => ({
+                      ...p,
+                      playground: {
+                        ...p.playground,
+                        decks: p.playground.decks.map((d, di) =>
+                          di === dIdx ? { ...d, caption: e.target.value } : d,
+                        ),
+                      },
+                    }))
+                  }
+                />
+              </div>
+              <div className="adm-grid-2">
+                {deck.cards.map((card, cIdx) => (
+                  <div key={card.id} className="adm-item-card" style={{ marginBottom: 0 }}>
+                    <div className="adm-item-row">
+                      <span style={{ fontSize: 12, fontWeight: 600 }}>
+                        Card #{cIdx + 1} · {card.title}
+                      </span>
+                      <button
+                        type="button"
+                        className="adm-btn adm-btn-danger adm-btn-sm"
+                        onClick={() =>
+                          onChange((p) => ({
+                            ...p,
+                            playground: {
+                              ...p.playground,
+                              decks: p.playground.decks.map((d, di) =>
+                                di === dIdx
+                                  ? { ...d, cards: d.cards.filter((_, ci) => ci !== cIdx) }
+                                  : d,
+                              ),
+                            },
+                          }))
+                        }
+                      >
+                        Delete
+                      </button>
+                    </div>
+                    <div className="adm-field">
+                      <label>Card Title</label>
+                      <input
+                        className="adm-input"
+                        value={card.title}
+                        onChange={(e) =>
+                          onChange((p) => ({
+                            ...p,
+                            playground: {
+                              ...p.playground,
+                              decks: p.playground.decks.map((d, di) =>
+                                di === dIdx
+                                  ? {
+                                      ...d,
+                                      cards: d.cards.map((c, ci) =>
+                                        ci === cIdx ? { ...c, title: e.target.value } : c,
+                                      ),
+                                    }
+                                  : d,
+                              ),
+                            },
+                          }))
+                        }
+                      />
+                    </div>
+                    <ImageField
+                      label="Card Image"
+                      value={card.imageUrl}
+                      folder="playground"
+                      onChange={(url) =>
+                        onChange((p) => ({
+                          ...p,
+                          playground: {
+                            ...p.playground,
+                            decks: p.playground.decks.map((d, di) =>
+                              di === dIdx
+                                ? {
+                                    ...d,
+                                    cards: d.cards.map((c, ci) =>
+                                      ci === cIdx ? { ...c, imageUrl: url } : c,
+                                    ),
+                                  }
+                                : d,
+                            ),
+                          },
+                        }))
+                      }
+                      onPickMedia={onPickMedia}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
           ))}
         </div>
@@ -1409,11 +1862,41 @@ export const GalleryPlaygroundEditor: React.FC<EditorCommonProps> = ({
           </div>
         )}
 
-        <div className="adm-label" style={{ marginBottom: 8 }}>
-          Built-In B-Roll Frames (First 12 Quick Manager)
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            flexWrap: 'wrap',
+            marginBottom: 10,
+          }}
+        >
+          <div className="adm-label" style={{ marginBottom: 0 }}>
+            Built-In B-Roll Frames ({visibleBuiltinBroll.length} of {BROLL_ITEMS.length})
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input
+              type="search"
+              className="adm-input"
+              style={{ width: 210, padding: '5px 9px', fontSize: 12 }}
+              placeholder="Filter frames by caption or #…"
+              value={brollSearch}
+              onChange={(e) => setBrollSearch(e.target.value)}
+            />
+            {!brollQuery && (
+              <button
+                type="button"
+                className="adm-btn adm-btn-sm"
+                onClick={() => setShowAllBroll((v) => !v)}
+              >
+                {showAllBroll ? 'Show First 12' : 'Show All 114'}
+              </button>
+            )}
+          </div>
         </div>
         <div className="adm-media-grid">
-          {BROLL_ITEMS.slice(0, 12).map((item) => {
+          {visibleBuiltinBroll.map((item) => {
             const ov = draft.broll.overrides?.[String(item.id)];
             const isHidden = removedSet.has(item.id);
             const src = ov?.imageUrl || getBrollSvgUri(item);
