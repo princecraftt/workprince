@@ -1,6 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useCms } from '../context/CmsContext';
 import type { CmsCorkboardItem } from '../types/cms';
+import { resolveAssetUrl } from '../lib/assetUrl';
+import {
+  ATLAS_CONTINENTS,
+  ATLAS_PINS,
+  CONSTELLATION_DOTS,
+  CORK_REF_SLOTS,
+  CORK_TEXTURE_URI,
+  FILM_ASPECT_RATIOS,
+  TIMELINE_REF_COORDS,
+  VISITED_COUNTRIES,
+  getCorkPhotoSvgUri,
+  getCorkStickerSvg,
+  getFilmPosterSvgUri,
+} from '../data/aboutMedia';
+import { RollText } from '../components/RollText';
 import { SubpageFooter } from '../components/Footer';
 
 const formatTime = (sec: number) => {
@@ -8,12 +23,51 @@ const formatTime = (sec: number) => {
   return `0:${s < 10 ? `0${s}` : s}`;
 };
 
+const MOKA_STICKER: CmsCorkboardItem = {
+  id: 'cb-s-moka',
+  kind: 'sticker',
+  title: 'LA MOKA',
+  note: 'espresso club',
+  x: 47.8,
+  y: 86,
+  rotate: -12,
+  accent: '#e33529',
+  bg: '#fff',
+};
+
+const SCATTERED_QUOTE_ROWS = [
+  ['BEING', 'A'],
+  ['COWARD'],
+  ['IS', 'CUTE'],
+  ['ONLY', 'IN'],
+  ['THE', 'WIZARD', 'OF', 'OZ.'],
+];
+
 export const AboutPage: React.FC = () => {
   const { content } = useCms();
   const about = content.about;
   const timelinePoints = about.timelinePoints;
   const films = about.films;
   const manifestoQuotes = about.manifestoQuotes;
+
+  // Merge exact reference coordinates for the 16 timeline points
+  const mappedTimelinePoints = useMemo(
+    () =>
+      timelinePoints.map((pt, idx) => {
+        const refCoord = TIMELINE_REF_COORDS[idx];
+        return {
+          ...pt,
+          x: refCoord ? refCoord.x : pt.x,
+          y: refCoord ? refCoord.y : pt.y,
+          mx: refCoord ? refCoord.mx : 18 + (idx % 3) * 32,
+          mrow: refCoord ? refCoord.mrow : Math.floor(idx / 3),
+          moff: refCoord ? refCoord.moff : 0,
+          dotColor: refCoord ? refCoord.color : pt.color,
+        };
+      }),
+    [timelinePoints],
+  );
+
   // Chapter 1: Scroll-driven #about-video-hero
   const videoHeroRef = useRef<HTMLElement>(null);
   const [vhProgress, setVhProgress] = useState(0);
@@ -29,17 +83,43 @@ export const AboutPage: React.FC = () => {
   const [mobileIdx, setMobileIdx] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
-  const [atlasZoom, setAtlasZoom] = useState(1);
+  const [hasInk, setHasInk] = useState(false);
 
-  // Chapter 3: Corkboard
+  // Atlas Zoom & Pan
+  const [atlasZoom, setAtlasZoom] = useState(1);
+  const [atlasPan, setAtlasPan] = useState({ x: 0, y: 0 });
+  const atlasDragRef = useRef<{ active: boolean; sx: number; sy: number; ox: number; oy: number }>({
+    active: false,
+    sx: 0,
+    sy: 0,
+    ox: 0,
+    oy: 0,
+  });
+  const [hoveredPin, setHoveredPin] = useState<string | null>(null);
+
+  // Chapter 3: Corkboard (normalize positions to reference coordinates + include La Moka stamp)
+  const initialCorkItems = useMemo(() => {
+    const base = about.corkboardItems || [];
+    const list = base.some((c) => c.id === 'cb-s-moka') ? base : [...base, MOKA_STICKER];
+    return list.map((item) => {
+      const slot = CORK_REF_SLOTS[item.id];
+      return {
+        ...item,
+        x: slot ? slot.x : item.x,
+        y: slot ? slot.y : item.y,
+        rotate: slot ? slot.rotate : item.rotate,
+      };
+    });
+  }, [about.corkboardItems]);
+
   const boardRef = useRef<HTMLDivElement>(null);
-  const [corkItems, setCorkItems] = useState<CmsCorkboardItem[]>(about.corkboardItems);
+  const [corkItems, setCorkItems] = useState<CmsCorkboardItem[]>(initialCorkItems);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const dragOffset = useRef({ dx: 0, dy: 0 });
 
   useEffect(() => {
-    setCorkItems(about.corkboardItems);
-  }, [about.corkboardItems]);
+    setCorkItems(initialCorkItems);
+  }, [initialCorkItems]);
 
   // Chapter 4: Cinema Museum hover
   const [hoveredFilmId, setHoveredFilmId] = useState<string | null>(null);
@@ -75,7 +155,7 @@ export const AboutPage: React.FC = () => {
 
   // Video transport timer (0..33s)
   useEffect(() => {
-    if (!playing || vhProgress < 0.2) return;
+    if (!playing || vhProgress < 0.16) return;
     const id = window.setInterval(() => {
       setReelSec((s) => (s >= 33 ? 0 : s + 1));
     }, 1000);
@@ -110,6 +190,7 @@ export const AboutPage: React.FC = () => {
     ctx.beginPath();
     ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
     drawingRef.current = true;
+    setHasInk(true);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
@@ -130,37 +211,44 @@ export const AboutPage: React.FC = () => {
 
   const clearTimelineCanvas = () => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+    if (canvas) {
+      canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    setHasInk(false);
+    setActiveDotId(null);
+    setSeeAll(false);
   };
 
   // Corkboard Dragging
-  const startCorkDrag = (id: string, e: React.PointerEvent<HTMLDivElement>) => {
+  const startCorkDrag = (id: string, e: React.PointerEvent<HTMLElement>) => {
     const board = boardRef.current;
     if (!board) return;
     const rect = board.getBoundingClientRect();
     const item = corkItems.find((c) => c.id === id);
     if (!item) return;
+    const slot = CORK_REF_SLOTS[id];
+    const curX = item.x ?? slot?.x ?? 20;
+    const curY = item.y ?? slot?.y ?? 20;
     dragOffset.current = {
-      dx: e.clientX - rect.left - (item.x / 100) * rect.width,
-      dy: e.clientY - rect.top - (item.y / 100) * rect.height,
+      dx: e.clientX - rect.left - (curX / 100) * rect.width,
+      dy: e.clientY - rect.top - (curY / 100) * rect.height,
     };
     setDraggingId(id);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
-  const moveCorkDrag = (id: string, e: React.PointerEvent<HTMLDivElement>) => {
+  const moveCorkDrag = (id: string, e: React.PointerEvent<HTMLElement>) => {
     if (draggingId !== id || !boardRef.current) return;
     const rect = boardRef.current.getBoundingClientRect();
-    const xPct = Math.max(2, Math.min(86, ((e.clientX - rect.left - dragOffset.current.dx) / rect.width) * 100));
-    const yPct = Math.max(2, Math.min(82, ((e.clientY - rect.top - dragOffset.current.dy) / rect.height) * 100));
+    const xPct = Math.max(1, Math.min(86, ((e.clientX - rect.left - dragOffset.current.dx) / rect.width) * 100));
+    const yPct = Math.max(1, Math.min(84, ((e.clientY - rect.top - dragOffset.current.dy) / rect.height) * 100));
     setCorkItems((prev) => prev.map((c) => (c.id === id ? { ...c, x: xPct, y: yPct } : c)));
   };
 
-  const handleCorkKeyDown = (id: string, e: React.KeyboardEvent<HTMLDivElement>) => {
+  const handleCorkKeyDown = (id: string, e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Home') {
       e.preventDefault();
-      setCorkItems(about.corkboardItems);
+      setCorkItems(initialCorkItems);
       return;
     }
     const delta = 2.5;
@@ -169,111 +257,150 @@ export const AboutPage: React.FC = () => {
     setCorkItems((prev) =>
       prev.map((c) => {
         if (c.id !== id) return c;
-        if (e.key === 'ArrowLeft') return { ...c, x: Math.max(2, c.x - delta) };
+        if (e.key === 'ArrowLeft') return { ...c, x: Math.max(1, c.x - delta) };
         if (e.key === 'ArrowRight') return { ...c, x: Math.min(86, c.x + delta) };
-        if (e.key === 'ArrowUp') return { ...c, y: Math.max(2, c.y - delta) };
-        return { ...c, y: Math.min(82, c.y + delta) };
+        if (e.key === 'ArrowUp') return { ...c, y: Math.max(1, c.y - delta) };
+        return { ...c, y: Math.min(84, c.y + delta) };
       }),
     );
   };
 
   // Scroll math for Video Hero
-  const splitProgress = Math.min(1, vhProgress / 0.42);
-  const darkOpacity = Math.min(1, vhProgress / 0.35);
-  const frameScale = vhProgress < 0.02 ? 0.0001 : Math.min(1, 0.05 + (vhProgress / 0.45) * 0.95);
-  const meltProgress = Math.max(0, Math.min(1, (vhProgress - 0.62) / 0.32));
+  const splitProgress = Math.min(1, vhProgress / 0.34);
+  const darkOpacity = Math.min(1, vhProgress / 0.28);
+  const frameScale = vhProgress < 0.015 ? 0.0001 : Math.min(1, 0.04 + (vhProgress / 0.36) * 0.96);
+  const meltProgress = Math.max(0, Math.min(1, (vhProgress - 0.66) / 0.3));
+  const isMelting = meltProgress > 0.02;
 
   // Scroll math for Dots Bridge (0..1 across 4 phases)
-  // 0.00-0.18: Constellation, 0.18-0.60: Interactive Timeline, 0.60-0.75: Mosaic, 0.75-1.00: World Map
-  const showConstellation = bridgeProgress < 0.18;
-  const showTimeline = bridgeProgress >= 0.18 && bridgeProgress < 0.62;
-  const showMosaic = bridgeProgress >= 0.62 && bridgeProgress < 0.76;
-  const showMap = bridgeProgress >= 0.76;
+  // 0.00-0.16: Constellation, 0.16-0.56: Timeline, 0.56-0.72: Mosaic, 0.72-1.00: World Atlas
+  const showConstellation = bridgeProgress < 0.16;
+  const showTimeline = bridgeProgress >= 0.16 && bridgeProgress < 0.56;
+  const showMosaic = bridgeProgress >= 0.56 && bridgeProgress < 0.72;
+  const showMap = bridgeProgress >= 0.72;
 
-  // Dynamic CSS grid columns for desktop cinema accordion
+  // Dynamic CSS grid columns for desktop 7-strip cinema accordion
   const filmsGridTemplate = hoveredFilmId
-    ? films.map((f) => (f.id === hoveredFilmId ? '1.95fr' : '1fr')).join(' ')
+    ? films.map((f) => (f.id === hoveredFilmId ? '1.85fr' : '1fr')).join(' ')
     : `repeat(${Math.max(1, films.length)}, 1fr)`;
 
-  const mobilePoint = timelinePoints[mobileIdx] || timelinePoints[0];
+  const mobilePoint = mappedTimelinePoints[mobileIdx] || mappedTimelinePoints[0];
+
+  const renderHeroScribbleRow = (rowIdx: number) => (
+    <div key={rowIdx} className="vh-head__row">
+      <span
+        className="vh-head__group vh-head__a"
+        style={{ transform: `translate3d(${-splitProgress * 125}vw, 0, 0)` }}
+      >
+        <span className="vh-scribble-word">{about.videoHeroLines[0]}</span>
+        <span className="vh-scribble-word vh-scribble-word--tilted">{about.videoHeroLines[1]}</span>
+        <span className="vh-scribble-word">{about.videoHeroLines[2]}</span>
+      </span>
+      <span
+        className="vh-head__group vh-head__b"
+        style={{ transform: `translate3d(${splitProgress * 125}vw, 0, 0)` }}
+      >
+        <span className="vh-scribble-word vh-scribble-word--heavy">{about.videoHeroLines[3]}</span>
+        <span className="vh-scribble-word">{about.videoHeroLines[4]}</span>
+      </span>
+    </div>
+  );
+
+  // Split manifesto heading so SUM is dark ink inside cinnabar heading
+  const manifestoTitle = about.manifestoHeading || '... AND A SUM OF EVERYTHING I’VE LEARNED ON THE WAY.';
+  const sumIdx = manifestoTitle.toUpperCase().indexOf('SUM');
 
   return (
-    <main id="content">
+    <main id="content" className="about-page">
       {/* =======================================================
-          1. VIDEO HERO (#about-video-hero) — Scroll-Choreographed
+          1. VIDEO HERO (#about-video-hero) — 3-Row Scribble + Frame + Cloth Melt
           ======================================================= */}
-      <section id="about-video-hero" ref={videoHeroRef} className="about-video-hero">
-        <div className="video-hero-hold">
+      <section
+        id="about-video-hero"
+        ref={videoHeroRef}
+        className="about-video-hero"
+        data-cursor="scroll"
+      >
+        <div className={`video-hero-hold${isMelting ? ' is-melting' : ''}`}>
           <div className="video-hero-dark" style={{ opacity: darkOpacity }} aria-hidden="true" />
 
-          {/* 3 Stacked Rows of Scribbled Ink Words */}
           <h1 className="visually-hidden">{about.videoHeroLines.join(' ')}</h1>
-          <div className="vh-head" aria-hidden="true" data-cms-path="about.videoHeroLines">
-            <div className="vh-head-row">
-              <span style={{ transform: `translate3d(${-splitProgress * 125}vw, 0, 0)` }}>
-                {about.videoHeroLines[0]}
-              </span>
-              <span
-                className="vh-head-scribble"
-                style={{ transform: `translate3d(${splitProgress * 125}vw, 0, 0)` }}
-              >
-                {about.videoHeroLines[1]}
-              </span>
-            </div>
-            <div className="vh-head-row">
-              <span
-                className="vh-head-scribble"
-                style={{ transform: `translate3d(${-splitProgress * 125}vw, 0, 0)` }}
-              >
-                {about.videoHeroLines[2]}
-              </span>
-              <span style={{ transform: `translate3d(${splitProgress * 125}vw, 0, 0)` }}>
-                {about.videoHeroLines[3]}
-              </span>
-            </div>
-            <div className="vh-head-row">
-              <span style={{ transform: `translate3d(${splitProgress * 125}vw, 0, 0)` }}>
-                {about.videoHeroLines[4]}
-              </span>
+          <div
+            className="vh-head"
+            aria-hidden="true"
+            data-cms-path="about.videoHeroLines"
+            style={{ opacity: isMelting ? 0 : 1 }}
+          >
+            <div className="vh-head__stack">
+              {[0, 1, 2].map((r) => renderHeroScribbleRow(r))}
             </div>
           </div>
 
-          {/* 16:9 Zooming Video Frame */}
+          <span
+            className="vh-scroll-cue micro"
+            style={{ opacity: Math.max(0, 1 - splitProgress * 4) }}
+            aria-hidden="true"
+          >
+            scroll ↓
+          </span>
+
+          {/* 16:9 Zooming Cinema Frame */}
           <div
             className="video-hero-frame"
             style={{
               transform: `scale(${frameScale})`,
-              opacity: vhProgress < 0.02 ? 0 : 1 - meltProgress,
-              pointerEvents: vhProgress >= 0.25 && meltProgress < 0.5 ? 'auto' : 'none',
+              opacity: vhProgress < 0.015 ? 0 : isMelting ? 0 : 1,
+              pointerEvents: vhProgress >= 0.2 && !isMelting ? 'auto' : 'none',
             }}
           >
             <div className="vh-video-grid">
               <div className="vh-video-left">
-                <p className="vh-video-quote" data-cms-path="about.videoQuote">
-                  {about.videoQuote}
-                </p>
+                <div className="vh-scattered-quote" data-cms-path="about.videoQuote">
+                  {about.videoQuote === 'BEING A COWARD IS CUTE ONLY IN THE WIZARD OF OZ.' ? (
+                    SCATTERED_QUOTE_ROWS.map((row, idx) => (
+                      <div key={idx} className={`vh-sq-row vh-sq-row--${idx}`}>
+                        {row.map((w, wi) => (
+                          <span key={wi}>{w}</span>
+                        ))}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="vh-video-quote">{about.videoQuote}</p>
+                  )}
+                </div>
               </div>
+
               <div className="vh-video-right" aria-hidden="true" data-cms-path="about.videoPosterUrl">
                 {about.videoPosterUrl ? (
                   <img
-                    src={about.videoPosterUrl}
+                    src={resolveAssetUrl(about.videoPosterUrl)}
                     alt="About video poster"
-                    style={{ width: '82%', height: '82%', objectFit: 'cover', borderRadius: 16 }}
+                    className="vh-poster-img"
                   />
                 ) : (
-                  <svg viewBox="0 0 360 360" style={{ width: '82%', height: '82%' }}>
-                    <rect width="360" height="360" rx="16" fill="#2c211b" />
-                    <circle cx="180" cy="142" r="54" fill="#d99d74" />
-                    <path d="M108 330C118 220 242 220 252 330" fill="#e33529" />
-                    <text x="20" y="34" fill="#f2a900" fontFamily="Geist Mono, monospace" fontSize="13">
-                      {playing ? `● REC 0:${reelSec < 10 ? `0${reelSec}` : reelSec}` : '❚❚ PAUSED'}
-                    </text>
-                  </svg>
+                  <div className="vh-film-reel-stage">
+                    <div className="vh-film-scanlines" />
+                    <svg viewBox="0 0 360 360" style={{ width: '86%', height: '86%', position: 'relative', zIndex: 1 }}>
+                      <defs>
+                        <radialGradient id="vh-warm" cx="50%" cy="40%" r="60%">
+                          <stop offset="0%" stopColor="#d99d74" stopOpacity="0.45" />
+                          <stop offset="100%" stopColor="#1b1410" stopOpacity="0.95" />
+                        </radialGradient>
+                      </defs>
+                      <rect width="360" height="360" rx="8" fill="url(#vh-warm)" />
+                      <circle cx="180" cy="142" r="52" fill="#cfa07a" opacity="0.9" />
+                      <path d="M128 134 C128 84, 232 84, 232 134" fill="#1c1917" />
+                      <path d="M104 336 C114 218, 246 218, 256 336 Z" fill="#c73529" />
+                      <text x="20" y="34" fill="#f2a900" fontFamily="Courier Prime, monospace" fontSize="13">
+                        {playing ? `● SUPER-8 0:${reelSec < 10 ? `0${reelSec}` : reelSec}` : '❚❚ PAUSED'}
+                      </text>
+                    </svg>
+                  </div>
                 )}
               </div>
             </div>
 
-            <div className="vh-transport" style={{ opacity: vhProgress > 0.32 ? 1 : 0 }}>
+            <div className={`vh-transport${vhProgress > 0.3 ? ' is-live' : ''}`}>
               <button
                 type="button"
                 className="vh-tp-btn"
@@ -292,23 +419,28 @@ export const AboutPage: React.FC = () => {
                 )}
               </button>
 
-              <div className="vh-seek-wrap">
-                <div className="vh-seek-track">
-                  <div className="vh-seek-fill" style={{ width: `${(reelSec / 33) * 100}%` }} />
+              <div className="vh-seek-col">
+                <div className="vh-seek-wrap">
+                  <div className="vh-seek-track">
+                    <div className="vh-seek-fill" style={{ width: `${(reelSec / 33) * 100}%` }} />
+                  </div>
+                  <span className="vh-seek-knob" style={{ left: `${(reelSec / 33) * 100}%` }} />
+                  <label htmlFor="vh-reel-seek" className="visually-hidden">
+                    Video timeline
+                  </label>
+                  <input
+                    id="vh-reel-seek"
+                    type="range"
+                    min={0}
+                    max={33}
+                    value={reelSec}
+                    onChange={(e) => setReelSec(Number(e.target.value))}
+                    className="vh-seek-input"
+                  />
                 </div>
-                <span className="vh-seek-knob" style={{ left: `${(reelSec / 33) * 100}%` }} />
-                <label htmlFor="vh-reel-seek" className="visually-hidden">
-                  Video timeline
-                </label>
-                <input
-                  id="vh-reel-seek"
-                  type="range"
-                  min={0}
-                  max={33}
-                  value={reelSec}
-                  onChange={(e) => setReelSec(Number(e.target.value))}
-                  className="vh-seek-input"
-                />
+                <span className="vh-track-caption micro" aria-hidden="true">
+                  i want a BIGGG life
+                </span>
               </div>
 
               <span className="vh-time">{formatTime(reelSec)} / 0:33</span>
@@ -331,26 +463,31 @@ export const AboutPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Cinnabar Cloth Melt Curtain */}
+          {/* Crimson Cloth Melt Transition */}
           {meltProgress > 0 && (
             <div
-              className="vh-cloth-melt"
+              className="vh-cloth"
               style={{
                 transform: `translateY(${(1 - meltProgress) * 100}%)`,
-                opacity: meltProgress < 0.8 ? 1 : (1 - meltProgress) * 5,
+                opacity: meltProgress < 0.78 ? 1 : Math.max(0, (1 - meltProgress) * 4.5),
               }}
               aria-hidden="true"
-            />
+            >
+              <svg viewBox="0 0 1440 240" preserveAspectRatio="none" className="vh-cloth-wave">
+                <path d="M0 160 Q 180 20 360 120 T 720 90 T 1080 130 T 1440 40 L 1440 240 L 0 240 Z" fill="#e33529" />
+              </svg>
+              <div className="vh-cloth-body" />
+            </div>
           )}
         </div>
       </section>
 
       {/* =======================================================
-          2. DOTS BRIDGE (Constellation -> Timeline -> Mosaic -> Map)
+          2. DOTS BRIDGE (Constellation -> Timeline -> Mosaic -> World Atlas)
           ======================================================= */}
       <div ref={bridgeRef} className="dots-bridge">
         <div className="dots-bridge-stage">
-          {/* Phase A: Constellation Stage */}
+          {/* Phase A: Constellation Stage with 9 colored dots */}
           <section
             className="constellation-layer"
             style={{
@@ -359,15 +496,37 @@ export const AboutPage: React.FC = () => {
             }}
             aria-label="Constellation intro"
           >
+            <div className="constellation-dots-field" aria-hidden="true">
+              {CONSTELLATION_DOTS.map((d, i) => (
+                <span
+                  key={i}
+                  className="cn-orbit-dot"
+                  style={{
+                    left: `${d.x}%`,
+                    top: `${d.y}%`,
+                    width: d.size,
+                    height: d.size,
+                    backgroundColor: d.color,
+                  }}
+                />
+              ))}
+            </div>
             <p className="constellation-copy" data-cms-path="about.constellationText">
-              {about.constellationText}
+              {about.constellationText.includes('constellation') ? (
+                <>
+                  i’m a <span className="cinnabar">constellation</span>{' '}
+                  {about.constellationText.split('constellation')[1]}
+                </>
+              ) : (
+                about.constellationText
+              )}
             </p>
           </section>
 
-          {/* Phase B: #timeline (16 tiny dots + centered Steve Jobs quote + freehand drawing) */}
+          {/* Phase B: #timeline (16 distributed dots + centered quote + pencil canvas) */}
           <section
             id="timeline"
-            className="timeline-layer"
+            className={`timeline-layer${showTimeline ? ' in' : ''}`}
             style={{
               opacity: showTimeline ? 1 : 0,
               pointerEvents: showTimeline ? 'auto' : 'none',
@@ -377,21 +536,25 @@ export const AboutPage: React.FC = () => {
             <canvas
               ref={canvasRef}
               className="timeline-ink"
-              data-cursor="draw"
               onPointerDown={handleCanvasDown}
               onPointerMove={handleCanvasMove}
               onPointerUp={handleCanvasUp}
             />
 
             <div className="timeline-center">
-              <blockquote className={`timeline-quote${activeDotId || seeAll ? ' is-dim' : ''}`} data-cms-path="about.timelineQuote">
+              <blockquote
+                className={`timeline-quote${activeDotId || seeAll ? ' is-dim' : ''}`}
+                data-cms-path="about.timelineQuote"
+              >
                 {about.timelineQuote}
                 <cite className="micro">{about.timelineAuthor}</cite>
               </blockquote>
             </div>
 
-            {timelinePoints.map((pt) => {
+            {mappedTimelinePoints.map((pt) => {
               const isOpen = seeAll || activeDotId === pt.id;
+              const clampShift =
+                pt.x < 16 ? '0%' : pt.x > 84 ? '-92%' : '-50%';
               return (
                 <button
                   key={pt.id}
@@ -400,24 +563,37 @@ export const AboutPage: React.FC = () => {
                   style={{ left: `${pt.x}%`, top: `${pt.y}%` }}
                   onClick={() => setActiveDotId((cur) => (cur === pt.id ? null : pt.id))}
                   aria-label={`${pt.index} ${pt.title}`}
+                  aria-pressed={isOpen}
                 >
-                  <span className="timeline-dot" style={{ backgroundColor: pt.color }} />
+                  <span className="timeline-dot" style={{ backgroundColor: pt.dotColor }} />
                   <span className="timeline-num">{pt.index}</span>
-                  {isOpen && <span className="timeline-story">{pt.story}</span>}
+                  <span
+                    className={`timeline-story${isOpen ? ' is-open' : ''}`}
+                    style={{ transform: `translateX(${clampShift})` }}
+                  >
+                    {pt.story}
+                  </span>
                 </button>
               );
             })}
 
-            {/* Mobile 3-Column Dots + Reader */}
-            <div className="timeline-mobile-grid">
-              {timelinePoints.map((pt, idx) => (
+            {/* Mobile Scattered Staggered Constellation Dots + Reader */}
+            <div className="timeline-mobile-scatter">
+              {mappedTimelinePoints.map((pt, idx) => (
                 <button
                   key={`mob-${pt.id}`}
                   type="button"
                   className={`timeline-point-btn${mobileIdx === idx ? ' is-active' : ''}`}
+                  style={
+                    {
+                      '--mobile-x': `${pt.mx}%`,
+                      '--mobile-row': pt.mrow,
+                      '--mobile-offset': `${pt.moff}px`,
+                    } as React.CSSProperties
+                  }
                   onClick={() => setMobileIdx(idx)}
                 >
-                  <span className="timeline-dot" style={{ backgroundColor: pt.color }} />
+                  <span className="timeline-dot" style={{ backgroundColor: pt.dotColor }} />
                   <span className="timeline-num">{pt.index}</span>
                 </button>
               ))}
@@ -427,14 +603,15 @@ export const AboutPage: React.FC = () => {
               <div className="timeline-reader">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span className="micro cinnabar">
-                    TAP A DOT · {mobilePoint.index} / {timelinePoints.length}
+                    TAP A DOT AND CONNECT · {mobilePoint.index} / {mappedTimelinePoints.length}
                   </span>
                   <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
                     <button
                       type="button"
                       className="micro"
+                      aria-label="Previous timeline dot"
                       onClick={() =>
-                        setMobileIdx((i) => (i - 1 + timelinePoints.length) % timelinePoints.length)
+                        setMobileIdx((i) => (i - 1 + mappedTimelinePoints.length) % mappedTimelinePoints.length)
                       }
                     >
                       ←
@@ -442,43 +619,54 @@ export const AboutPage: React.FC = () => {
                     <button
                       type="button"
                       className="micro"
-                      onClick={() => setMobileIdx((i) => (i + 1) % timelinePoints.length)}
+                      aria-label="Next timeline dot"
+                      onClick={() => setMobileIdx((i) => (i + 1) % mappedTimelinePoints.length)}
                     >
                       →
                     </button>
                   </div>
                 </div>
-                <p style={{ fontSize: '13px', color: 'var(--grey)' }}>{mobilePoint.story}</p>
-                <div style={{ display: 'flex', gap: '1rem', marginTop: '0.2rem' }}>
+                <p style={{ fontSize: '13.5px', color: 'var(--ink)' }}>{mobilePoint.story}</p>
+                <div style={{ display: 'flex', gap: '1.25rem', marginTop: '0.2rem' }}>
                   <button
                     type="button"
                     className={`timeline-tool-btn${seeAll ? ' is-active' : ''}`}
                     onClick={() => setSeeAll((s) => !s)}
                   >
-                    {seeAll ? '[ HIDE ]' : '[ SEE ALL ]'}
+                    {seeAll ? '[ hide ]' : '[ see all ]'}
                   </button>
-                  <button type="button" className="timeline-tool-btn" onClick={clearTimelineCanvas}>
-                    [ CLEAN UP ]
+                  <button
+                    type="button"
+                    className="timeline-tool-btn"
+                    disabled={!hasInk && !seeAll && !activeDotId}
+                    onClick={clearTimelineCanvas}
+                  >
+                    [ clean up ]
                   </button>
                 </div>
               </div>
             )}
 
-            <div className="timeline-top-tools">
+            <div className="timeline-top-tools" role="group" aria-label="Canvas tools">
               <button
                 type="button"
                 className={`timeline-tool-btn${seeAll ? ' is-active' : ''}`}
                 onClick={() => setSeeAll((s) => !s)}
               >
-                {seeAll ? '[ HIDE ]' : '[ SEE ALL ]'}
+                <RollText text={seeAll ? '[ hide ]' : '[ see all ]'} />
               </button>
-              <button type="button" className="timeline-tool-btn" onClick={clearTimelineCanvas}>
-                [ CLEAN UP ]
+              <button
+                type="button"
+                className="timeline-tool-btn"
+                disabled={!hasInk && !seeAll && !activeDotId}
+                onClick={clearTimelineCanvas}
+              >
+                <RollText text="[ clean up ]" />
               </button>
             </div>
           </section>
 
-          {/* Phase C: Mosaic Transition */}
+          {/* Phase C: Mosaic Transition with Faint Grid + World Contours */}
           <section
             className="mosaic-layer"
             style={{
@@ -487,12 +675,24 @@ export const AboutPage: React.FC = () => {
             }}
             aria-label="Mosaic transition"
           >
+            <svg viewBox="0 0 1200 620" className="mosaic-map-bg" aria-hidden="true">
+              {ATLAS_CONTINENTS.map((d, i) => (
+                <path key={i} d={d} />
+              ))}
+            </svg>
             <p className="mosaic-title" data-cms-path="about.mosaicText">
-              {about.mosaicText}
+              {about.mosaicText.includes('mosaic') ? (
+                <>
+                  ...and a <span className="cinnabar">mosaic</span>{' '}
+                  {about.mosaicText.split('mosaic')[1]}
+                </>
+              ) : (
+                about.mosaicText
+              )}
             </p>
           </section>
 
-          {/* Phase D: #map Embedded World Atlas on #f3f3e9 */}
+          {/* Phase D: #map Embedded Interactive World Atlas */}
           <section
             id="map"
             className="atlas-embedded"
@@ -502,62 +702,103 @@ export const AboutPage: React.FC = () => {
             }}
             aria-label="Interactive world atlas"
           >
-            <svg
-              viewBox="0 0 1200 700"
-              style={{
-                width: '100%',
-                height: '100%',
-                transform: `scale(${atlasZoom})`,
-                transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+            <div
+              className="atlas-pan-surface"
+              onPointerDown={(e) => {
+                atlasDragRef.current = {
+                  active: true,
+                  sx: e.clientX,
+                  sy: e.clientY,
+                  ox: atlasPan.x,
+                  oy: atlasPan.y,
+                };
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                if (!atlasDragRef.current.active) return;
+                const dx = e.clientX - atlasDragRef.current.sx;
+                const dy = e.clientY - atlasDragRef.current.sy;
+                setAtlasPan({
+                  x: Math.max(-280, Math.min(280, atlasDragRef.current.ox + dx)),
+                  y: Math.max(-180, Math.min(180, atlasDragRef.current.oy + dy)),
+                });
+              }}
+              onPointerUp={() => {
+                atlasDragRef.current.active = false;
               }}
             >
-              <rect width="1200" height="700" fill="#f3f3e9" />
-              <g fill="none" stroke="rgba(41,41,41,0.12)" strokeWidth="0.8">
-                <line x1="0" y1="350" x2="1200" y2="350" />
-                <line x1="600" y1="0" x2="600" y2="700" />
-              </g>
-              <g fill="rgba(28,27,26,0.03)" stroke="#292929" strokeWidth="1.25" strokeLinejoin="round">
-                {/* North America */}
-                <path d="M95 155 L145 110 L245 100 L315 125 L350 170 L325 225 L290 250 L255 295 L230 335 L200 320 L180 280 L135 235 L105 190 Z" />
-                {/* Greenland */}
-                <path d="M355 72 L425 60 L445 108 L390 132 Z" />
-                {/* South America */}
-                <path d="M250 355 L315 352 L370 398 L392 455 L345 535 L302 615 L278 585 L268 485 L242 415 Z" />
-                {/* Europe */}
-                <path d="M510 155 L548 112 L620 105 L650 142 L630 198 L580 218 L538 228 L508 205 Z" />
-                {/* Africa */}
-                <path d="M512 248 L595 242 L645 275 L678 345 L665 425 L622 505 L575 540 L542 465 L525 385 L488 330 L495 278 Z" />
-                {/* Asia + India + SE Asia */}
-                <path d="M645 115 L775 95 L930 105 L1055 138 L1045 195 L995 235 L955 268 L915 335 L872 342 L850 302 L815 322 L785 382 L755 340 L725 295 L680 280 L648 242 L638 170 Z" />
-                {/* Japan / Indonesia */}
-                <path d="M998 225 L1022 212 L1030 245 L1006 258 Z" />
-                <path d="M875 375 L945 385 L970 405 L895 405 Z" />
-                {/* Australia */}
-                <path d="M905 445 L995 435 L1045 485 L1035 552 L965 568 L915 532 L895 485 Z" />
-              </g>
-              {/* Travel pins across India & SE Asia */}
-              {[
-                { x: 775, y: 270, label: 'MANALI / SARCHU' },
-                { x: 765, y: 310, label: 'JAISALMER' },
-                { x: 785, y: 345, label: 'HYDERABAD / BLR' },
-                { x: 760, y: 390, label: 'LAKSHADWEEP' },
-                { x: 895, y: 330, label: 'DA NANG / HOI AN' },
-              ].map((pin) => (
-                <g key={pin.label} transform={`translate(${pin.x} ${pin.y})`}>
-                  <circle r="5.5" fill="#e33529" />
-                  <text x="10" y="4" fill="#6b6862" fontFamily="Geist Mono, monospace" fontSize="11">
-                    {pin.label}
-                  </text>
+              <svg
+                viewBox="0 0 1200 620"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  transform: `translate(${atlasPan.x}px, ${atlasPan.y}px) scale(${atlasZoom})`,
+                  transition: atlasDragRef.current.active
+                    ? 'none'
+                    : 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              >
+                <rect width="1200" height="620" fill="#f3f3e9" />
+                {/* Longitude / Latitude Graticule */}
+                <g fill="none" stroke="rgba(41,41,41,0.1)" strokeWidth="0.8">
+                  {[124, 248, 372, 496].map((y) => (
+                    <line key={`lat-${y}`} x1="0" y1={y} x2="1200" y2={y} />
+                  ))}
+                  {[200, 400, 600, 800, 1000].map((x) => (
+                    <line key={`lon-${x}`} x1={x} y1="0" x2={x} y2="620" />
+                  ))}
                 </g>
-              ))}
-            </svg>
 
-            <div className="atlas-controls">
+                {/* Detailed World Continents */}
+                <g fill="rgba(41,41,41,0.035)" stroke="#292929" strokeWidth="1.15" strokeLinejoin="round">
+                  {ATLAS_CONTINENTS.map((d, i) => (
+                    <path key={i} d={d} />
+                  ))}
+                </g>
+
+                {/* Visited Regions Subtle Tint */}
+                <g fill="rgba(213, 43, 43, 0.14)" stroke="#d52b2b" strokeWidth="1">
+                  {VISITED_COUNTRIES.map((d, i) => (
+                    <path key={i} d={d} />
+                  ))}
+                </g>
+
+                {/* Travel Pins */}
+                {ATLAS_PINS.map((pin) => {
+                  const active = hoveredPin === pin.id;
+                  return (
+                    <g
+                      key={pin.id}
+                      transform={`translate(${pin.x} ${pin.y})`}
+                      onMouseEnter={() => setHoveredPin(pin.id)}
+                      onMouseLeave={() => setHoveredPin(null)}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <circle r={active ? 11 : 7} fill="rgba(213,43,43,0.18)" />
+                      <circle r={active ? 5.2 : 4} fill="#d52b2b" />
+                      <text
+                        x="9"
+                        y="3.5"
+                        fill={active ? '#d52b2b' : '#55524d'}
+                        fontFamily="Geist Mono, monospace"
+                        fontSize="10"
+                        fontWeight={active ? 700 : 500}
+                      >
+                        {pin.label}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+
+            <div className="atlas-controls" role="group" aria-label="Map controls">
               <button
                 type="button"
                 className="atlas-btn"
                 aria-label="Zoom in"
-                onClick={() => setAtlasZoom((z) => Math.min(2.2, +(z + 0.25).toFixed(2)))}
+                disabled={atlasZoom >= 2.25}
+                onClick={() => setAtlasZoom((z) => Math.min(2.25, +(z + 0.25).toFixed(2)))}
               >
                 +
               </button>
@@ -565,17 +806,22 @@ export const AboutPage: React.FC = () => {
                 type="button"
                 className="atlas-btn"
                 aria-label="Zoom out"
+                disabled={atlasZoom <= 1}
                 onClick={() => setAtlasZoom((z) => Math.max(1, +(z - 0.25).toFixed(2)))}
               >
                 −
               </button>
               <button
                 type="button"
-                className="atlas-btn"
-                aria-label="Reset world view"
-                onClick={() => setAtlasZoom(1)}
+                className="atlas-btn atlas-reset"
+                aria-label="Reset to world view"
+                disabled={atlasZoom === 1 && atlasPan.x === 0 && atlasPan.y === 0}
+                onClick={() => {
+                  setAtlasZoom(1);
+                  setAtlasPan({ x: 0, y: 0 });
+                }}
               >
-                ⌖
+                world
               </button>
             </div>
           </section>
@@ -585,174 +831,194 @@ export const AboutPage: React.FC = () => {
       {/* =======================================================
           3. INTERACTIVE CORKBOARD (#corkboard)
           ======================================================= */}
-      <section id="corkboard" className="corkboard-section" data-cms-path="about.corkboardItems">
+      <section
+        id="corkboard"
+        className="corkboard-section"
+        data-cursor="scroll"
+        data-cms-path="about.corkboardItems"
+      >
         <h2 className="corkboard-heading" data-cms-path="about.corkboardHeading">
-          {about.corkboardHeading}
+          {about.corkboardHeading.includes('scrapbook') ? (
+            <>
+              ... and a <span className="corkboard-heading-accent">scrapbook</span>{' '}
+              {about.corkboardHeading.split('scrapbook')[1]}
+            </>
+          ) : (
+            about.corkboardHeading
+          )}
         </h2>
 
-        <div ref={boardRef} className="corkboard-frame" data-cursor="drag">
-          {corkItems.map((item) => (
-            <div
-              key={item.id}
-              tabIndex={0}
-              role="button"
-              aria-label={`${item.title}: ${item.note}. Use arrow keys to move, Home to reset.`}
-              className={`cork-item${draggingId === item.id ? ' is-dragging' : ''}`}
-              style={{
-                left: `${item.x}%`,
-                top: `${item.y}%`,
-                transform: `rotate(${item.rotate}deg)`,
-                zIndex: item.kind === 'sticker' ? 14 : 6,
-              }}
-              onPointerDown={(e) => startCorkDrag(item.id, e)}
-              onPointerMove={(e) => moveCorkDrag(item.id, e)}
-              onPointerUp={() => setDraggingId(null)}
-              onKeyDown={(e) => handleCorkKeyDown(item.id, e)}
-            >
-              {item.kind === 'polaroid' ? (
-                <div className="cork-polaroid">
-                  <div className="cork-tape" style={{ background: item.tapeColor ?? 'var(--tape-cream)' }} />
-                  {item.imageUrl ? (
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      style={{
-                        width: '100%',
-                        aspectRatio: '4 / 3',
-                        objectFit: 'cover',
-                        display: 'block',
-                      }}
-                    />
+        <div className="corkboard-frame is-shown">
+          <div
+            ref={boardRef}
+            className="corkboard-surface is-revealed"
+            style={{ backgroundImage: `url("${CORK_TEXTURE_URI}")` }}
+            data-cursor="drag"
+          >
+            {corkItems.map((item) => {
+              const slot = CORK_REF_SLOTS[item.id];
+              const width = slot?.w ?? (item.kind === 'sticker' ? '8%' : '15.5%');
+              const z = slot?.z ?? (item.kind === 'sticker' ? 14 : 6);
+              const tapeColor = slot?.tape || item.tapeColor || 'var(--tape-cream)';
+
+              return (
+                <article
+                  key={item.id}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${item.title}: ${item.note}. Use arrow keys to move, Home to reset.`}
+                  className={`cork-piece${item.kind === 'sticker' ? ' cork-piece--sticker' : ' cork-piece--photo'}${draggingId === item.id ? ' is-dragging is-moving' : ''}`}
+                  style={
+                    {
+                      left: `${item.x}%`,
+                      top: `${item.y}%`,
+                      '--mx': `${slot?.mx ?? item.x}%`,
+                      '--my': `${slot?.my ?? item.y}%`,
+                      width,
+                      transform: `rotate(${item.rotate}deg)`,
+                      zIndex: draggingId === item.id ? 40 : z,
+                    } as React.CSSProperties
+                  }
+                  onPointerDown={(e) => startCorkDrag(item.id, e)}
+                  onPointerMove={(e) => moveCorkDrag(item.id, e)}
+                  onPointerUp={() => setDraggingId(null)}
+                  onKeyDown={(e) => handleCorkKeyDown(item.id, e)}
+                >
+                  {item.kind === 'polaroid' ? (
+                    <div className="cork-paper">
+                      <div className="cork-pin" aria-hidden="true">
+                        <span style={{ backgroundColor: tapeColor }} />
+                      </div>
+                      <img
+                        src={
+                          item.imageUrl
+                            ? resolveAssetUrl(item.imageUrl)
+                            : getCorkPhotoSvgUri(item.id, item.title)
+                        }
+                        alt={item.title}
+                        loading="lazy"
+                        draggable={false}
+                      />
+                      <p className={`cork-photo-caption cork-photo-caption--${slot?.notePos || 'bottom-right'}`}>
+                        {item.note}
+                      </p>
+                    </div>
                   ) : (
-                    <div
-                      style={{
-                        aspectRatio: '4 / 3',
-                        background: `linear-gradient(145deg, ${item.bg}, #fff)`,
-                        display: 'grid',
-                        placeItems: 'center',
-                        padding: 6,
-                        textAlign: 'center',
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: '0.68rem',
-                          color: item.accent,
-                          fontWeight: 700,
-                        }}
-                      >
-                        {item.title}
-                      </span>
+                    <div className="cork-sticker">
+                      <img
+                        src={
+                          item.imageUrl
+                            ? resolveAssetUrl(item.imageUrl)
+                            : getCorkStickerSvg(item.id)
+                        }
+                        alt={item.title}
+                        loading="lazy"
+                        draggable={false}
+                      />
                     </div>
                   )}
-                  <p className="cork-scrap-note">{item.note}</p>
-                </div>
-              ) : (
-                <div
-                  style={{
-                    background: item.bg,
-                    border: `2px solid ${item.accent}`,
-                    borderRadius: 12,
-                    padding: '0.45rem 0.78rem',
-                    boxShadow: '0 6px 14px rgba(0,0,0,0.22)',
-                    textAlign: 'center',
-                  }}
-                >
-                  <span className="micro" style={{ color: item.accent, fontWeight: 700 }}>
-                    {item.title}
-                  </span>
-                </div>
-              )}
-            </div>
-          ))}
+                </article>
+              );
+            })}
 
-          <button
-            type="button"
-            className="cork-reset"
-            onClick={() => setCorkItems(about.corkboardItems)}
-          >
-            [REFRESH]
-          </button>
+            <button
+              type="button"
+              className="corkboard-reset"
+              aria-label="Reset arrangement"
+              onClick={() => setCorkItems(initialCorkItems)}
+            >
+              [REFRESH]
+            </button>
+          </div>
         </div>
       </section>
 
       {/* =======================================================
           4. CINEMA MUSEUM ACCORDION (#films)
           ======================================================= */}
-      <section id="films" className="films-acc-section" data-cms-path="about.films">
-        <h2 className="films-heading" data-cms-path="about.filmsHeading">
+      <section
+        id="films"
+        className="films-acc"
+        data-cursor="scroll"
+        data-cms-path="about.films"
+      >
+        <h2 className="films-acc-title" data-cms-path="about.filmsHeading">
           {about.filmsHeading}
         </h2>
 
-        <div
-          className="films-acc"
+        <ul
+          className="films-acc-row"
           style={{ gridTemplateColumns: filmsGridTemplate }}
           onMouseLeave={() => setHoveredFilmId(null)}
         >
-          {films.map((film) => {
+          {films.map((film, idx) => {
             const expanded = hoveredFilmId === film.id;
+            const ar = FILM_ASPECT_RATIOS[film.id] || 0.6667;
+            const posterSrc = film.posterUrl
+              ? resolveAssetUrl(film.posterUrl)
+              : getFilmPosterSvgUri(film.id, film.title, film.accent, film.bg);
+
             return (
-              <button
+              <li
                 key={film.id}
-                type="button"
-                className="films-acc-frame"
-                aria-expanded={expanded}
-                onMouseEnter={() => setHoveredFilmId(film.id)}
-                onFocus={() => setHoveredFilmId(film.id)}
-                onClick={() => setHoveredFilmId((cur) => (cur === film.id ? null : film.id))}
-                data-cursor="open"
+                className="films-acc-item"
+                data-open={expanded ? 'true' : undefined}
+                style={{ '--i': idx, '--ar': ar } as React.CSSProperties}
               >
-                <div
-                  className="films-acc-poster"
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    background: `radial-gradient(circle at 50% 34%, ${film.accent}55, ${film.bg} 74%)`,
-                    display: 'grid',
-                    placeItems: 'center',
-                  }}
+                <button
+                  type="button"
+                  className="films-acc-frame"
+                  aria-expanded={expanded}
+                  onMouseEnter={() => setHoveredFilmId(film.id)}
+                  onFocus={() => setHoveredFilmId(film.id)}
+                  onClick={() => setHoveredFilmId((cur) => (cur === film.id ? null : film.id))}
+                  data-cursor="open"
                 >
-                  {film.posterUrl ? (
-                    <img
-                      src={film.posterUrl}
-                      alt={film.title}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                    />
-                  ) : (
-                    <svg viewBox="0 0 180 340" style={{ width: '100%', height: '100%' }} aria-hidden="true">
-                      <rect width="180" height="340" fill={film.bg} />
-                      <circle cx="90" cy="128" r="46" fill={film.accent} opacity="0.28" />
-                      <path d="M24 270 Q 90 190 156 270 L156 340 L24 340 Z" fill="#0e0d0c" opacity="0.65" />
-                    </svg>
-                  )}
-                </div>
-
-                <div className="films-acc-overlay">
-                  <span className="films-acc-title">{film.title}</span>
-                </div>
-
-                <span className="films-mobile-title">{film.title}</span>
-              </button>
+                  <img src={posterSrc} alt={`${film.title} poster`} loading="lazy" draggable={false} />
+                  <span className="micro films-acc-cap-hover" aria-hidden="true">
+                    {film.title.toLowerCase()}
+                  </span>
+                </button>
+                <p className="micro films-acc-cap">{film.title.toLowerCase()}</p>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </section>
 
       {/* =======================================================
           5. NUMBERED MANIFESTO (section.quotes-prose)
           ======================================================= */}
-      <section className="quotes-prose" aria-label="Manifesto lessons" data-cms-path="about.manifestoQuotes">
+      <section
+        className="quotes-prose"
+        aria-label="Manifesto lessons"
+        data-cms-path="about.manifestoQuotes"
+      >
         <h2 className="prose-sum" data-cms-path="about.manifestoHeading">
-          {about.manifestoHeading}
+          {sumIdx !== -1 ? (
+            <>
+              {manifestoTitle.slice(0, sumIdx)}
+              <span className="is-ink">{manifestoTitle.slice(sumIdx, sumIdx + 3)}</span>
+              {manifestoTitle.slice(sumIdx + 3)}
+            </>
+          ) : (
+            manifestoTitle
+          )}
         </h2>
 
         <p className="prose-body">
           {manifestoQuotes.map((q) => {
             const cleanText = q.text.endsWith('.') ? q.text.slice(0, -1) : q.text;
+            const words = cleanText.trim().split(/\s+/);
+            const firstWord = words[0] || '';
+            const rest = words.slice(1).join(' ');
             return (
-              <span key={q.index} className="prose-q">
-                <span className="prose-num">{q.index}</span> {cleanText}
+              <span key={q.index} className="prose-q" tabIndex={0}>
+                <span className="prose-lead">
+                  <span className="prose-n">{q.index}</span>
+                  {firstWord}
+                </span>
+                {rest ? ` ${rest}` : ''}
                 <span className="prose-stop">.</span>{' '}
               </span>
             );
