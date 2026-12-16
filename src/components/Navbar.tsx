@@ -11,16 +11,36 @@ export const Navbar: React.FC = () => {
   const { content } = useCms();
   const [menuOpen, setMenuOpen] = useState(false);
   const [away, setAway] = useState(false);
+  const [aboutNavState, setAboutNavState] = useState<{ inverted: boolean; away: boolean }>({
+    inverted: true,
+    away: false,
+  });
 
   const visibleLinks = content.navigation.links.filter((l) => l.visible);
   const socials = content.navigation.socials;
 
-  const isAboutTop = normalizedPath === '/about';
+  const isAbout = normalizedPath === '/about';
+  const isAboutInverted = isAbout && aboutNavState.inverted;
   const isPlayground = normalizedPath === '/playground';
 
   useEffect(() => {
     setMenuOpen(false);
+    setAboutNavState({ inverted: true, away: false });
   }, [pathname]);
+
+  useEffect(() => {
+    if (!isAbout) return;
+    const onAboutNav = (e: Event) => {
+      const detail = (e as CustomEvent<{ inverted?: boolean; away?: boolean }>).detail;
+      if (!detail) return;
+      setAboutNavState((prev) => ({
+        inverted: typeof detail.inverted === 'boolean' ? detail.inverted : prev.inverted,
+        away: typeof detail.away === 'boolean' ? detail.away : prev.away,
+      }));
+    };
+    window.addEventListener('about-nav-state', onAboutNav);
+    return () => window.removeEventListener('about-nav-state', onAboutNav);
+  }, [isAbout]);
 
   useEffect(() => {
     let lastY = window.scrollY;
@@ -63,11 +83,13 @@ export const Navbar: React.FC = () => {
     }
   };
 
+  const navAway = away || (isAbout && !menuOpen && aboutNavState.away);
+
   return (
     <>
       <header
         id="site-nav"
-        className={`site-nav${away ? ' away' : ''}${menuOpen ? ' is-open' : ''}${isAboutTop && !menuOpen ? ' inverted' : ''}${isPlayground && !menuOpen ? ' on-dark' : ''}`}
+        className={`site-nav${navAway ? ' away' : ''}${menuOpen ? ' is-open' : ''}${isAboutInverted && !menuOpen ? ' inverted' : ''}${isPlayground && !menuOpen ? ' on-dark' : ''}`}
       >
         <Link
           to="/"
