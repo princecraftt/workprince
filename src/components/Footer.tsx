@@ -237,7 +237,7 @@ export const SubpageFooter: React.FC<{ dark?: boolean; noDivider?: boolean }> = 
           <Link to="/" aria-label="Prince home" style={{ display: 'inline-block' }}>
             <PrinceLogo className="footer-brand-logo" />
           </Link>
-          <p className="micro" style={{ opacity: 0.72 }} data-cms-path="footer.tagline">
+          <p className="f2-tagline" data-cms-path="footer.tagline">
             {content.footer.tagline}
           </p>
         </div>

@@ -276,6 +276,7 @@ export const PlaygroundPage: React.FC = () => {
                 key={`aura-${letter.id}`}
                 className={`neon-aura-layer${litLetters[idx] ? ' on' : ''}`}
                 viewBox="0 0 377.2 304.2"
+                style={{ '--tube': 3.69 } as React.CSSProperties}
               >
                 <defs>
                   <filter id={`pg-aura-${letter.id}`} x="-60%" y="-60%" width="220%" height="220%">
@@ -301,7 +302,11 @@ export const PlaygroundPage: React.FC = () => {
               </svg>
             ))}
 
-            <svg className="neon-sign" viewBox="0 0 377.2 304.2">
+            <svg
+              className="neon-sign"
+              viewBox="0 0 377.2 304.2"
+              style={{ '--tube': 3.69 } as React.CSSProperties}
+            >
               <defs>
                 <filter id="pg-neon-glow" x="-40%" y="-40%" width="180%" height="180%">
                   <feGaussianBlur in="SourceGraphic" stdDeviation="2" result="bloom" />
@@ -486,9 +491,17 @@ export const PlaygroundPage: React.FC = () => {
             <div id={planeAdsDeck.sectionId} className="pga-unit">
               {renderDeck(planeAdsDeck)}
               <div className="pan-wrap">
-                <span className="pan-bracket" aria-hidden="true">
-                  (
-                </span>
+                <svg
+                  className="pan-bracket-svg"
+                  viewBox="0 0 70 360"
+                  fill="none"
+                  stroke="#e33529"
+                  strokeWidth="4.5"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M54 12 C 18 52, 16 144, 18 180 C 16 216, 18 308, 54 348" />
+                </svg>
                 <p className="pga-note hand-glow" data-cms-path="playground.decks.0">
                   {getDeckCaption(
                     'plane-ads',

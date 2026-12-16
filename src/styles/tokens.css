@@ -26,9 +26,10 @@
     --font-mono: 'Geist Mono', 'SF Mono', Menlo, monospace;
     --font-helvetica: 'Helvetica Neue', Helvetica, Arial, sans-serif;
     --font-hand: 'Patrick Hand', 'Caveat', cursive;
-    --font-script: 'Caveat', 'Patrick Hand', cursive;
+    --font-script: 'Reenie Beanie', 'Caveat', 'Patrick Hand', cursive;
     --font-courier: 'Courier Prime', monospace;
     --font-pirata: 'Pirata One', serif;
+    --hand-glow: drop-shadow(0 0 calc(12px * var(--vp-scale)) color-mix(in srgb, var(--cinnabar) 60%, transparent));
 
     /* Viewport Scaling */
     --vp-ref: 1440px;
